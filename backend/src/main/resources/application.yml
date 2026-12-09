@@ -1,0 +1,23 @@
+spring:
+  application:
+    name: transferencias
+  r2dbc:
+    url: ${DB_URL:r2dbc:postgresql://localhost:5433/cordillera}
+    username: ${DB_USER:cordillera}
+    password: ${DB_PASSWORD:cordillera}
+    pool:
+      initial-size: 5
+      max-size: 20
+      max-acquire-time: 2s
+  sql:
+    init:
+      mode: always
+
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
