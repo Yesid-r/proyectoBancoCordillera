@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Corre todas las pruebas automatizadas: backend (JUnit + Testcontainers) y frontend (Karma + axe-core).
 set -euo pipefail
 
 raiz="$(cd "$(dirname "$0")" && pwd)"
