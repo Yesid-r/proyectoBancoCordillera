@@ -27,7 +27,5 @@ CREATE TABLE IF NOT EXISTS transferencia (
     CONSTRAINT uq_transferencia_idempotencia UNIQUE (cliente_id, idempotency_key)
 );
 
--- Soporta la paginación por cursor (keyset): filtra por cuenta y recorre en el
--- mismo orden de la consulta, sin ordenar en memoria ni en disco.
 CREATE INDEX IF NOT EXISTS ix_transferencia_cuenta_fecha
     ON transferencia (cuenta_origen_id, creada_en DESC, id DESC);

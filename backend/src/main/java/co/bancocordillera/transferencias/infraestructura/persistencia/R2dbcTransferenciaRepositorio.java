@@ -1,20 +1,23 @@
 package co.bancocordillera.transferencias.infraestructura.persistencia;
 
-import co.bancocordillera.transferencias.aplicacion.Cursor;
+import co.bancocordillera.transferencias.aplicacion.modelo.Cursor;
+
 import co.bancocordillera.transferencias.aplicacion.puertos.TransferenciaRepositorio;
-import co.bancocordillera.transferencias.dominio.Transferencia;
+import co.bancocordillera.transferencias.dominio.modelo.Transferencia;
+
 import io.r2dbc.spi.Readable;
-import org.springframework.r2dbc.core.DatabaseClient;
-import org.springframework.stereotype.Repository;
-import reactor.core.publisher.Flux;
-import reactor.core.publisher.Mono;
 
 import java.time.Instant;
 import java.util.UUID;
 
+import org.springframework.r2dbc.core.DatabaseClient;
+import org.springframework.stereotype.Repository;
+
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+
 @Repository
 class R2dbcTransferenciaRepositorio implements TransferenciaRepositorio {
-
     private static final String COLUMNAS = """
             SELECT id, cuenta_origen_id, cuenta_destino, banco_destino, monto, gmf, total_debitado,
                    saldo_posterior, descripcion, creada_en, cliente_id, idempotency_key, hash_solicitud
@@ -63,8 +66,6 @@ class R2dbcTransferenciaRepositorio implements TransferenciaRepositorio {
 
     @Override
     public Flux<Transferencia> buscarPagina(long cuentaOrigenId, Cursor despuesDe, int limite) {
-        // La comparación de filas (creada_en, id) < (:fecha, :id) recorre el índice
-        // ix_transferencia_cuenta_fecha desde la posición del cursor, sin OFFSET.
         if (despuesDe == null) {
             return db.sql(COLUMNAS + "\n" + """
                              WHERE cuenta_origen_id = :cuenta

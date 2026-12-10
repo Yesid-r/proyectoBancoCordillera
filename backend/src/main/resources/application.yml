@@ -6,17 +6,12 @@ spring:
     username: ${DB_USER:cordillera}
     password: ${DB_PASSWORD:cordillera}
     pool:
-      # Pool precalentado y lleno: bajo carga nunca se paga la creación de una conexión
-      # (TCP + autenticación) dentro del tiempo de espera de una petición.
       initial-size: 20
       min-idle: 20
       max-size: 20
       max-create-connection-time: 5s
-      # Si no hay conexión libre en 2 s se responde 503 en vez de hacer esperar al cliente
-      # más allá de su timeout de 3 s (incidente del 2 de diciembre, línea 17).
       max-acquire-time: 2s
     properties:
-      # Ninguna consulta ni espera de bloqueo puede retener una conexión indefinidamente.
       statementTimeout: PT2S
       lockTimeout: PT1S
   sql:
@@ -24,10 +19,8 @@ spring:
       mode: always
   jackson:
     deserialization:
-      # 2500.5 no se trunca a 2500: el monto debe llegar como entero.
       accept-float-as-int: false
     mapper:
-      # "250000" (texto) no se convierte en número.
       allow-coercion-of-scalars: false
 
 server:

@@ -1,41 +1,48 @@
 package co.bancocordillera.transferencias;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.reactive.AutoConfigureWebTestClient;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-import org.springframework.core.io.ClassPathResource;
-import org.springframework.http.HttpStatusCode;
-import org.springframework.http.MediaType;
-import org.springframework.r2dbc.connection.init.ResourceDatabasePopulator;
-import org.springframework.r2dbc.core.DatabaseClient;
-import org.springframework.test.web.reactive.server.WebTestClient;
-import org.springframework.web.reactive.function.client.WebClient;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import io.r2dbc.spi.ConnectionFactory;
-import reactor.core.publisher.Flux;
 
+import io.r2dbc.spi.ConnectionFactory;
 import java.util.HashSet;
+
 import java.util.List;
 import java.util.Map;
+
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+
+import org.springframework.boot.test.autoconfigure.web.reactive.AutoConfigureWebTestClient;
+import org.springframework.boot.test.context.SpringBootTest;
+
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.http.HttpStatusCode;
+
+import org.springframework.http.MediaType;
+import org.springframework.r2dbc.connection.init.ResourceDatabasePopulator;
+
+import org.springframework.r2dbc.core.DatabaseClient;
+import org.springframework.test.web.reactive.server.WebTestClient;
+
+import org.springframework.web.reactive.function.client.WebClient;
+import org.testcontainers.containers.PostgreSQLContainer;
+
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+import reactor.core.publisher.Flux;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Pruebas del contrato HTTP contra un PostgreSQL real (Testcontainers).
- */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureWebTestClient
 @Testcontainers
 class TransferenciasApiTest {
-
     @Container
     @ServiceConnection
     static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");
@@ -61,8 +68,6 @@ class TransferenciasApiTest {
                 .then(new ResourceDatabasePopulator(new ClassPathResource("data.sql")).populate(connectionFactory))
                 .block();
     }
-
-    // ---------- POST: caso exitoso ----------
 
     @Test
     void registraLaTransferenciaYDebitaMontoMasGmf() {
@@ -93,8 +98,6 @@ class TransferenciasApiTest {
                 .jsonPath("$.totalDebitado").isEqualTo(250_000)
                 .jsonPath("$.saldoDisponible").isEqualTo(2_250_000);
     }
-
-    // ---------- Idempotencia ----------
 
     @Test
     void reintentoConLaMismaClaveDevuelveLaRespuestaOriginalSinDebitarDeNuevo() {
@@ -142,11 +145,8 @@ class TransferenciasApiTest {
         assertThat(cantidadTransferencias(1002)).isEqualTo(1);
     }
 
-    // ---------- Concurrencia ----------
-
     @Test
     void transferenciasSimultaneasNuncaDejanElSaldoNegativo() {
-        // Cuenta 2001: saldo 350.000; cada transferencia debita 50.000 + 200 de GMF. Solo caben 6.
         List<HttpStatusCode> estados = Flux.range(0, 20)
                 .flatMap(i -> cliente().post().uri(URL, 2001)
                         .header("X-Cliente-Id", "P-2001")
@@ -159,8 +159,6 @@ class TransferenciasApiTest {
         assertThat(estados).filteredOn(e -> e.value() == 422).hasSize(14);
         assertThat(saldo(2001)).isEqualTo(350_000 - 6 * 50_200);
     }
-
-    // ---------- 400 ----------
 
     @Test
     void datosInvalidosResponden400ConLaListaDeErrores() {
@@ -214,8 +212,6 @@ class TransferenciasApiTest {
                 .expectStatus().isBadRequest();
     }
 
-    // ---------- 404 ----------
-
     @Test
     void cuentaDeOtroClienteResponde404() {
         registrar(2001, "P-1001", UUID.randomUUID(), cuerpo("7012345678", "0013", 10_000, null))
@@ -230,11 +226,8 @@ class TransferenciasApiTest {
                 .expectStatus().isNotFound();
     }
 
-    // ---------- 422 ----------
-
     @Test
     void saldoInsuficienteResponde422() {
-        // 350.000 + 1.400 de GMF supera el saldo de 350.000.
         registrar(2001, "P-2001", UUID.randomUUID(), cuerpo("7012345678", "0013", 350_000, null))
                 .expectStatus().isEqualTo(422)
                 .expectBody()
@@ -264,8 +257,6 @@ class TransferenciasApiTest {
                 .jsonPath("$.codigo").isEqualTo("MISMA_CUENTA")
                 .jsonPath("$.errores[0].campo").isEqualTo("cuentaDestino");
     }
-
-    // ---------- GET ----------
 
     @Test
     void consultaPaginadaDeLaMasRecienteALaMasAntigua() {
@@ -317,8 +308,6 @@ class TransferenciasApiTest {
                 .expectStatus().isBadRequest()
                 .expectBody().jsonPath("$.errores[0].campo").isEqualTo("cursor");
     }
-
-    // ---------- utilidades ----------
 
     private WebTestClient.ResponseSpec registrar(long cuenta, String clienteId, UUID clave, Map<String, Object> cuerpo) {
         return http.post().uri(URL, cuenta)
