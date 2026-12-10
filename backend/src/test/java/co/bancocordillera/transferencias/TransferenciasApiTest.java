@@ -8,9 +8,12 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.reactive.AutoConfigureWebTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.core.io.ClassPathResource;
@@ -30,6 +33,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureWebTestClient
 @Testcontainers
+@ExtendWith(OutputCaptureExtension.class)
 class TransferenciasApiTest {
     @Container
     @ServiceConnection
@@ -297,12 +301,66 @@ class TransferenciasApiTest {
                 .expectBody().jsonPath("$.errores[0].campo").isEqualTo("cursor");
     }
 
+    @Test
+    void cadaRespuestaLlevaElIdDePeticionYRespetaElDelGateway() {
+        http.get().uri(URL, 1002).header("X-Cliente-Id", "P-1001").exchange()
+                .expectHeader().exists("X-Request-Id");
+
+        http.get().uri(URL, 1002).header("X-Cliente-Id", "P-1001").header("X-Request-Id", "gw-123").exchange()
+                .expectHeader().valueEquals("X-Request-Id", "gw-123");
+    }
+
+    @Test
+    void elRegistroQuedaEnElLogConSuIdDePeticionYLasCuentasEnmascaradas(CapturedOutput salida) {
+        UUID clave = UUID.randomUUID();
+        Map<String, Object> cuerpo = cuerpo("7012345678", "0013", 250_000, "Arriendo");
+
+        registrarConIdDePeticion("req-registro", clave, cuerpo).expectStatus().isCreated();
+        registrarConIdDePeticion("req-repetida", clave, cuerpo).expectStatus().isCreated();
+
+        assertThat(salida.getOut())
+                .contains("transferencia_registrada reqId=req-registro")
+                .contains("cuentaOrigen=XXXX1002 cuentaDestino=XXXX5678 banco=0013")
+                .contains("transferencia_repetida reqId=req-repetida")
+                .doesNotContain("7012345678")
+                .doesNotContain("4520001002")
+                .doesNotContain("250000")
+                .doesNotContain("Arriendo");
+        esperarEnElLog(salida, "peticion reqId=req-registro metodo=POST ruta=/api/v1/cuentas/1002/transferencias estado=201");
+    }
+
+    @Test
+    void losRechazosQuedanEnElLogConSuCodigo(CapturedOutput salida) {
+        registrarConIdDePeticion("req-rechazo", UUID.randomUUID(), cuerpo("4520001002", "0001", 10_000, null))
+                .expectStatus().isEqualTo(422);
+
+        assertThat(salida.getOut()).contains("transferencia_rechazada reqId=req-rechazo codigo=MISMA_CUENTA");
+        esperarEnElLog(salida, "peticion reqId=req-rechazo metodo=POST ruta=/api/v1/cuentas/1002/transferencias estado=422");
+    }
+
     private WebTestClient.ResponseSpec registrar(long cuenta, String clienteId, UUID clave, Map<String, Object> cuerpo) {
         return http.post().uri(URL, cuenta)
                 .header("X-Cliente-Id", clienteId)
                 .header("Idempotency-Key", clave.toString())
                 .bodyValue(cuerpo)
                 .exchange();
+    }
+
+    private WebTestClient.ResponseSpec registrarConIdDePeticion(String idPeticion, UUID clave, Map<String, Object> cuerpo) {
+        return http.post().uri(URL, 1002)
+                .header("X-Cliente-Id", "P-1001")
+                .header("Idempotency-Key", clave.toString())
+                .header("X-Request-Id", idPeticion)
+                .bodyValue(cuerpo)
+                .exchange();
+    }
+
+    private static void esperarEnElLog(CapturedOutput salida, String texto) {
+        long limite = System.currentTimeMillis() + 2_000;
+        while (!salida.getOut().contains(texto) && System.currentTimeMillis() < limite) {
+            Thread.onSpinWait();
+        }
+        assertThat(salida.getOut()).contains(texto);
     }
 
     private JsonNode consultar(long cuenta, String clienteId, String query) {
