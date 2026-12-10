@@ -1,7 +1,6 @@
 package co.bancocordillera.transferencias.dominio.modelo;
 
 import java.time.Instant;
-
 import java.util.UUID;
 
 public record Transferencia(

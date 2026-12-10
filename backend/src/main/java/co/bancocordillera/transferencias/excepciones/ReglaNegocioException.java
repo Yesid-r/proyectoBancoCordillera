@@ -1,4 +1,5 @@
 package co.bancocordillera.transferencias.excepciones;
+
 public class ReglaNegocioException extends RuntimeException {
     private final CodigoRegla codigo;
 

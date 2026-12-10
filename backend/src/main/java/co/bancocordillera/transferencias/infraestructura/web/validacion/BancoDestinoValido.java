@@ -3,16 +3,12 @@ package co.bancocordillera.transferencias.infraestructura.web.validacion;
 import co.bancocordillera.transferencias.dominio.reglas.ReglasTransferencia;
 
 import jakarta.validation.Constraint;
-
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
-
 import jakarta.validation.Payload;
 import java.lang.annotation.ElementType;
-
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
-
 import java.lang.annotation.Target;
 
 @Target(ElementType.FIELD)

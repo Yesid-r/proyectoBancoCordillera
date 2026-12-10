@@ -1,17 +1,13 @@
 package co.bancocordillera.transferencias.aplicacion.casosuso;
 
 import co.bancocordillera.transferencias.aplicacion.modelo.Cursor;
-
 import co.bancocordillera.transferencias.aplicacion.modelo.PaginaTransferencias;
 import co.bancocordillera.transferencias.aplicacion.puertos.CuentaRepositorio;
-
 import co.bancocordillera.transferencias.aplicacion.puertos.TransferenciaRepositorio;
 import co.bancocordillera.transferencias.dominio.modelo.Transferencia;
-
 import co.bancocordillera.transferencias.excepciones.CuentaNoEncontradaException;
 
 import java.util.List;
-
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 

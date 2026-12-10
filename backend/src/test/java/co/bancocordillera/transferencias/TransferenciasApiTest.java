@@ -1,40 +1,28 @@
 package co.bancocordillera.transferencias;
 
 import com.fasterxml.jackson.databind.JsonNode;
-
 import io.r2dbc.spi.ConnectionFactory;
 import java.util.HashSet;
-
 import java.util.List;
 import java.util.Map;
-
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
-
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-
 import org.springframework.boot.test.autoconfigure.web.reactive.AutoConfigureWebTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
-
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpStatusCode;
-
 import org.springframework.http.MediaType;
 import org.springframework.r2dbc.connection.init.ResourceDatabasePopulator;
-
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.test.web.reactive.server.WebTestClient;
-
 import org.springframework.web.reactive.function.client.WebClient;
 import org.testcontainers.containers.PostgreSQLContainer;
-
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
-
 import reactor.core.publisher.Flux;
 
 import static org.assertj.core.api.Assertions.assertThat;

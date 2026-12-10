@@ -1,7 +1,6 @@
 package co.bancocordillera.transferencias.infraestructura.web.dto;
 
 import co.bancocordillera.transferencias.aplicacion.modelo.PaginaTransferencias;
-
 import co.bancocordillera.transferencias.dominio.modelo.Cuenta;
 import co.bancocordillera.transferencias.dominio.reglas.NumeroCuenta;
 

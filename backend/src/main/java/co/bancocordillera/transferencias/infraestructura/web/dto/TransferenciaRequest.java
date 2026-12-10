@@ -1,18 +1,14 @@
 package co.bancocordillera.transferencias.infraestructura.web.dto;
 
 import co.bancocordillera.transferencias.aplicacion.modelo.SolicitudTransferencia;
-
 import co.bancocordillera.transferencias.dominio.reglas.ReglasTransferencia;
 import co.bancocordillera.transferencias.infraestructura.web.validacion.BancoDestinoValido;
 
 import jakarta.validation.constraints.Max;
-
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
-
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
-
 import jakarta.validation.constraints.Size;
 
 public record TransferenciaRequest(

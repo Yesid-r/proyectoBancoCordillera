@@ -1,17 +1,15 @@
 package co.bancocordillera.transferencias.dominio.modelo;
 
 import co.bancocordillera.transferencias.dominio.reglas.NumeroCuenta;
-
 import co.bancocordillera.transferencias.excepciones.CodigoRegla;
 import co.bancocordillera.transferencias.excepciones.ReglaNegocioException;
 
 import java.time.LocalDate;
-
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
-
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
 class CuentaTest {
     private static final LocalDate HOY = LocalDate.of(2026, 12, 9);
 

@@ -1,12 +1,10 @@
 package co.bancocordillera.transferencias.infraestructura.web.dto;
 
 import co.bancocordillera.transferencias.dominio.modelo.Transferencia;
-
 import co.bancocordillera.transferencias.dominio.reglas.NumeroCuenta;
 import co.bancocordillera.transferencias.dominio.reglas.ReglasTransferencia;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-
 import java.time.OffsetDateTime;
 import java.util.UUID;
 

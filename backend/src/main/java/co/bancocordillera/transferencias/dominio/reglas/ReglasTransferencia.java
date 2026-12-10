@@ -1,7 +1,6 @@
 package co.bancocordillera.transferencias.dominio.reglas;
 
 import java.time.ZoneId;
-
 import java.util.Set;
 
 public final class ReglasTransferencia {

@@ -1,14 +1,12 @@
 package co.bancocordillera.transferencias.dominio.modelo;
 
 import co.bancocordillera.transferencias.dominio.reglas.Gmf;
-
 import co.bancocordillera.transferencias.excepciones.CodigoRegla;
 import co.bancocordillera.transferencias.excepciones.ReglaNegocioException;
 
 import java.time.LocalDate;
 
 import static co.bancocordillera.transferencias.dominio.reglas.ReglasTransferencia.BANCO_PROPIO;
-
 import static co.bancocordillera.transferencias.dominio.reglas.ReglasTransferencia.LIMITE_DIARIO;
 
 public record Cuenta(

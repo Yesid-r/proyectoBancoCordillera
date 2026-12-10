@@ -1,10 +1,8 @@
 package co.bancocordillera.transferencias.aplicacion.modelo;
 
 import java.nio.charset.StandardCharsets;
-
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-
 import java.util.HexFormat;
 
 public record SolicitudTransferencia(String cuentaDestino, String bancoDestino, long monto, String descripcion) {

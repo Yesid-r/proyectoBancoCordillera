@@ -3,10 +3,8 @@ package co.bancocordillera.transferencias.aplicacion.modelo;
 import co.bancocordillera.transferencias.dominio.modelo.Transferencia;
 
 import java.nio.charset.StandardCharsets;
-
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-
 import java.util.Base64;
 import java.util.UUID;
 
