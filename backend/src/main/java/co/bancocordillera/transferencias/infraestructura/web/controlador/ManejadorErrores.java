@@ -5,11 +5,15 @@ import co.bancocordillera.transferencias.excepciones.ConflictoIdempotenciaExcept
 import co.bancocordillera.transferencias.excepciones.CuentaNoEncontradaException;
 import co.bancocordillera.transferencias.excepciones.ReglaNegocioException;
 import co.bancocordillera.transferencias.excepciones.SolicitudInvalidaException;
+import co.bancocordillera.transferencias.infraestructura.web.observabilidad.IdPeticion;
 
 import com.fasterxml.jackson.databind.JsonMappingException;
+import io.r2dbc.spi.R2dbcException;
+import io.r2dbc.spi.R2dbcTimeoutException;
 import java.net.URI;
 import java.util.Comparator;
 import java.util.List;
+import java.util.concurrent.TimeoutException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.Ordered;
@@ -22,6 +26,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.bind.support.WebExchangeBindException;
+import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.server.ServerWebInputException;
 
 @RestControllerAdvice
@@ -29,6 +34,8 @@ import org.springframework.web.server.ServerWebInputException;
 class ManejadorErrores {
     private static final Logger log = LoggerFactory.getLogger(ManejadorErrores.class);
     private static final String TIPO = "urn:cordillera:problema:";
+    private static final String SQLSTATE_TIMEOUT_DE_SENTENCIA = "57014";
+    private static final String SQLSTATE_TIMEOUT_DE_BLOQUEO = "55P03";
 
     record ErrorCampo(String campo, String mensaje) {
     }
@@ -63,13 +70,15 @@ class ManejadorErrores {
     }
 
     @ExceptionHandler(ConflictoIdempotenciaException.class)
-    ResponseEntity<ProblemDetail> conflicto(ConflictoIdempotenciaException e) {
+    ResponseEntity<ProblemDetail> conflicto(ConflictoIdempotenciaException e, ServerWebExchange exchange) {
+        log.warn("idempotencia_en_conflicto reqId={}", IdPeticion.de(exchange));
         return problema(HttpStatus.CONFLICT, "idempotencia-en-conflicto", "Idempotency-Key en conflicto",
                 e.getMessage());
     }
 
     @ExceptionHandler(ReglaNegocioException.class)
-    ResponseEntity<ProblemDetail> reglaNegocio(ReglaNegocioException e) {
+    ResponseEntity<ProblemDetail> reglaNegocio(ReglaNegocioException e, ServerWebExchange exchange) {
+        log.info("transferencia_rechazada reqId={} codigo={}", IdPeticion.de(exchange), e.getCodigo());
         ResponseEntity<ProblemDetail> respuesta = problema(HttpStatus.UNPROCESSABLE_ENTITY,
                 e.getCodigo().name().toLowerCase().replace('_', '-'), "Transferencia rechazada", e.getMessage());
         ProblemDetail cuerpo = respuesta.getBody();
@@ -79,15 +88,15 @@ class ManejadorErrores {
     }
 
     @ExceptionHandler({TransientDataAccessException.class, DataAccessResourceFailureException.class})
-    ResponseEntity<ProblemDetail> noDisponible(RuntimeException e) {
-        log.warn("Base de datos no disponible a tiempo: {}", e.getClass().getSimpleName());
+    ResponseEntity<ProblemDetail> noDisponible(RuntimeException e, ServerWebExchange exchange) {
+        log.warn("servicio_no_disponible reqId={} causa={}", IdPeticion.de(exchange), causaDeIndisponibilidad(e));
         return problema(HttpStatus.SERVICE_UNAVAILABLE, "servicio-no-disponible", "Servicio no disponible",
                 "No pudimos procesar la solicitud a tiempo. Reintenta con la misma Idempotency-Key.");
     }
 
     @ExceptionHandler(Exception.class)
-    ResponseEntity<ProblemDetail> inesperado(Exception e) {
-        log.error("Error no controlado", e);
+    ResponseEntity<ProblemDetail> inesperado(Exception e, ServerWebExchange exchange) {
+        log.error("error_no_controlado reqId={}", IdPeticion.de(exchange), e);
         return problema(HttpStatus.INTERNAL_SERVER_ERROR, "error-interno", "Error interno",
                 "Ocurrió un error inesperado.");
     }
@@ -97,6 +106,23 @@ class ManejadorErrores {
             case MISMA_CUENTA -> "cuentaDestino";
             case SALDO_INSUFICIENTE, LIMITE_DIARIO_EXCEDIDO -> "monto";
         };
+    }
+
+    private static String causaDeIndisponibilidad(Throwable e) {
+        Throwable raiz = e;
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof R2dbcException r && SQLSTATE_TIMEOUT_DE_SENTENCIA.equals(r.getSqlState())) {
+                return "timeout_de_sentencia";
+            }
+            if (t instanceof R2dbcException r && SQLSTATE_TIMEOUT_DE_BLOQUEO.equals(r.getSqlState())) {
+                return "timeout_de_bloqueo";
+            }
+            if (t instanceof R2dbcTimeoutException || t instanceof TimeoutException) {
+                return "espera_de_conexion_agotada";
+            }
+            raiz = t;
+        }
+        return raiz.getClass().getSimpleName();
     }
 
     private static String campoConError(Throwable e) {

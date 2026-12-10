@@ -3,13 +3,19 @@ package co.bancocordillera.transferencias.infraestructura.web.controlador;
 import co.bancocordillera.transferencias.aplicacion.casosuso.ConsultarTransferencias;
 import co.bancocordillera.transferencias.aplicacion.casosuso.RegistrarTransferencia;
 import co.bancocordillera.transferencias.aplicacion.modelo.Cursor;
+import co.bancocordillera.transferencias.aplicacion.modelo.TransferenciaRegistrada;
+import co.bancocordillera.transferencias.dominio.modelo.Transferencia;
+import co.bancocordillera.transferencias.dominio.reglas.NumeroCuenta;
 import co.bancocordillera.transferencias.excepciones.SolicitudInvalidaException;
 import co.bancocordillera.transferencias.infraestructura.web.dto.PaginaTransferenciasResponse;
 import co.bancocordillera.transferencias.infraestructura.web.dto.TransferenciaRequest;
 import co.bancocordillera.transferencias.infraestructura.web.dto.TransferenciaResponse;
+import co.bancocordillera.transferencias.infraestructura.web.observabilidad.IdPeticion;
 
 import jakarta.validation.Valid;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,11 +26,14 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
 @RestController
 @RequestMapping("/api/v1/cuentas/{cuentaId}/transferencias")
 class TransferenciaController {
+    private static final Logger log = LoggerFactory.getLogger(TransferenciaController.class);
+
     static final String CLIENTE = "X-Cliente-Id";
     static final String IDEMPOTENCY_KEY = "Idempotency-Key";
     static final String REPETIDA = "Idempotent-Replayed";
@@ -45,11 +54,13 @@ class TransferenciaController {
             @PathVariable long cuentaId,
             @RequestHeader(value = CLIENTE, required = false) String clienteId,
             @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
-            @Valid @RequestBody TransferenciaRequest cuerpo) {
+            @Valid @RequestBody TransferenciaRequest cuerpo,
+            ServerWebExchange exchange) {
         String cliente = exigirCliente(clienteId);
         UUID clave = exigirUuid(idempotencyKey);
 
         return registrar.registrar(cliente, cuentaId, clave, cuerpo.aSolicitud())
+                .doOnNext(r -> registrarEvento(r, cuentaId, IdPeticion.de(exchange)))
                 .map(r -> ResponseEntity.status(HttpStatus.CREATED)
                         .header(REPETIDA, Boolean.toString(r.repetida()))
                         .body(TransferenciaResponse.deRegistro(r.transferencia(), r.numeroCuentaOrigen())));
@@ -67,6 +78,17 @@ class TransferenciaController {
 
         return consultar.consultar(cliente, cuentaId, despuesDe, tamanoPagina)
                 .map(PaginaTransferenciasResponse::de);
+    }
+
+    private static void registrarEvento(TransferenciaRegistrada registro, long cuentaId, String idPeticion) {
+        Transferencia t = registro.transferencia();
+        if (registro.repetida()) {
+            log.info("transferencia_repetida reqId={} id={} cuentaId={}", idPeticion, t.id(), cuentaId);
+            return;
+        }
+        log.info("transferencia_registrada reqId={} id={} cuentaId={} cuentaOrigen={} cuentaDestino={} banco={}",
+                idPeticion, t.id(), cuentaId, NumeroCuenta.enmascarar(registro.numeroCuentaOrigen()),
+                NumeroCuenta.enmascarar(t.cuentaDestino()), t.bancoDestino());
     }
 
     private static String exigirCliente(String clienteId) {

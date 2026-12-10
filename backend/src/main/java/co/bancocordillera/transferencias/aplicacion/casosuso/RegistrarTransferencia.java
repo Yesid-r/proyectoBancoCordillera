@@ -7,7 +7,6 @@ import co.bancocordillera.transferencias.aplicacion.puertos.TransferenciaReposit
 import co.bancocordillera.transferencias.dominio.modelo.Cuenta;
 import co.bancocordillera.transferencias.dominio.modelo.Debito;
 import co.bancocordillera.transferencias.dominio.modelo.Transferencia;
-import co.bancocordillera.transferencias.dominio.reglas.NumeroCuenta;
 import co.bancocordillera.transferencias.excepciones.ConflictoIdempotenciaException;
 import co.bancocordillera.transferencias.excepciones.CuentaNoEncontradaException;
 
@@ -16,8 +15,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.reactive.TransactionalOperator;
@@ -25,7 +22,6 @@ import reactor.core.publisher.Mono;
 
 @Service
 public class RegistrarTransferencia {
-    private static final Logger log = LoggerFactory.getLogger(RegistrarTransferencia.class);
 
     private final CuentaRepositorio cuentas;
     private final TransferenciaRepositorio transferencias;
@@ -76,9 +72,6 @@ public class RegistrarTransferencia {
 
         return cuentas.aplicarDebito(cuenta.id(), debito)
                 .then(transferencias.guardar(nueva))
-                .doOnSuccess(t -> log.info("Transferencia registrada id={} cuentaOrigen={} cuentaDestino={} banco={}",
-                        t.id(), NumeroCuenta.enmascarar(cuenta.numero()),
-                        NumeroCuenta.enmascarar(t.cuentaDestino()), t.bancoDestino()))
                 .map(t -> new TransferenciaRegistrada(t, cuenta.numero(), false));
     }
 
