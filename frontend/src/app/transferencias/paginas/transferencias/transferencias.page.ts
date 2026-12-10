@@ -1,16 +1,13 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { FechaPipe, PesosPipe } from '../core/formato';
-import { CuentaResumen, Transferencia, TransferenciaRegistrada } from '../core/modelos';
-import { nombreBanco } from '../core/reglas';
-import { SESION } from '../core/sesion';
-import { NuevaTransferenciaComponent } from './nueva-transferencia.component';
-import { TransferenciasApi } from './transferencias.api';
+import { FechaPipe, PesosPipe } from '../../../core/formato/formato';
+import { CuentaResumen, Transferencia, TransferenciaRegistrada } from '../../../core/modelos/transferencia.modelo';
+import { nombreBanco } from '../../../core/reglas/reglas';
+import { SESION } from '../../../core/sesion/sesion';
+import { NuevaTransferenciaComponent } from '../../componentes/nueva-transferencia/nueva-transferencia.component';
+import { TransferenciasApi } from '../../servicios/transferencias.api';
 
 export const TAMANO_PAGINA = 10;
 
-/**
- * Pantalla Transferencias de la cuenta 1002: saldo, formulario y lista reciente.
- */
 @Component({
   selector: 'app-transferencias',
   imports: [NuevaTransferenciaComponent, PesosPipe, FechaPipe],
@@ -47,7 +44,6 @@ export class TransferenciasPage implements OnInit {
   }
 
   private cargar(cursor: string | null): void {
-    // Mientras hay una consulta en curso no se lanza otra (el botón también lo indica).
     if (this.cargando()) {
       return;
     }
@@ -72,7 +68,6 @@ export class TransferenciasPage implements OnInit {
     });
   }
 
-  /** Anuncia cuántas se cargaron y lleva el foco a la primera nueva para seguir leyendo desde ahí. */
   private anunciarNuevas(indice: number, cantidad: number): void {
     this.anuncio.set(cantidad === 1 ? 'Se cargó 1 transferencia más.' : `Se cargaron ${cantidad} transferencias más.`);
     setTimeout(() => document.getElementById(`movimiento-${indice}`)?.focus());

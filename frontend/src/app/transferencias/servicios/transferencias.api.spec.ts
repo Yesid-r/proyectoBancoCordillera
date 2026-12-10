@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { TimeoutError } from 'rxjs';
-import { NuevaTransferencia } from '../core/modelos';
+import { NuevaTransferencia } from '../../core/modelos/transferencia.modelo';
 import { TIEMPO_ESPERA_REGISTRO_MS, TransferenciasApi } from './transferencias.api';
 
 const URL = '/api/v1/cuentas/1002/transferencias';

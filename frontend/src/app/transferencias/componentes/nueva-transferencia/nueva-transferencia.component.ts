@@ -13,11 +13,11 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ReactiveFormsModule } from '@angular/forms';
 import { TimeoutError, finalize } from 'rxjs';
-import { formatearPesos, PesosPipe } from '../core/formato';
-import { CuentaResumen, Problema, TransferenciaRegistrada } from '../core/modelos';
-import { BANCOS, calcularGmf, mensajeDeError, nombreBanco, REGLAS } from '../core/reglas';
-import { FormularioTransferenciaEstado } from './formulario-transferencia.estado';
-import { TransferenciasApi } from './transferencias.api';
+import { formatearPesos, PesosPipe } from '../../../core/formato/formato';
+import { CuentaResumen, Problema, TransferenciaRegistrada } from '../../../core/modelos/transferencia.modelo';
+import { BANCOS, calcularGmf, mensajeDeError, nombreBanco, REGLAS } from '../../../core/reglas/reglas';
+import { FormularioTransferenciaEstado } from '../../servicios/formulario-transferencia.estado';
+import { TransferenciasApi } from '../../servicios/transferencias.api';
 
 type Campo = 'cuentaDestino' | 'bancoDestino' | 'monto' | 'descripcion';
 
@@ -51,11 +51,9 @@ export class NuevaTransferenciaComponent {
   private readonly resumen = viewChild<ElementRef<HTMLElement>>('resumenErrores');
   private destruido = false;
 
-  /** Valor del formulario como señal, para recalcular GMF, total y errores en la vista. */
   private readonly valores = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
   private readonly estadoForm = toSignal(this.form.statusChanges, { initialValue: this.form.status });
 
-  /** Monto válido, o null si todavía no se puede calcular el cobro. */
   protected readonly montoValido = computed(() => {
     this.valores();
     const control = this.form.controls.monto;
@@ -97,7 +95,6 @@ export class NuevaTransferenciaComponent {
     return this.invalido(campo) ? mensajeDeError(campo, this.form.controls[campo].errors) : null;
   }
 
-  /** aria-describedby: la ayuda del campo y, si lo hay, su error. */
   protected describirCon(campo: Campo, conAyuda = true): string | null {
     const ids = [conAyuda ? `${campo}-ayuda` : null, this.invalido(campo) ? `${campo}-error` : null].filter(Boolean);
     return ids.length ? ids.join(' ') : null;
@@ -109,7 +106,6 @@ export class NuevaTransferenciaComponent {
   }
 
   protected enviar(): void {
-    // Un doble clic o Enter repetido no envía otra petición mientras la primera está en curso.
     if (this.estado.enviando()) {
       return;
     }
@@ -154,7 +150,6 @@ export class NuevaTransferenciaComponent {
       return;
     }
     if (error instanceof TimeoutError || (error instanceof HttpErrorResponse && [0, 503].includes(error.status))) {
-      // No sabemos si el servidor la registró. Se conserva la clave: reenviar no cobra dos veces.
       this.errorGeneral.set(
         'No recibimos la confirmación del banco y no sabemos si la transferencia se registró. ' +
           'Vuelve a enviarla sin cambiar los datos: si ya se había registrado, no se cobrará dos veces.',
@@ -179,7 +174,6 @@ export class NuevaTransferenciaComponent {
     }
   }
 
-  /** Pone cada error del servidor junto a su campo; devuelve los que no corresponden a un campo. */
   private aplicarErroresDeCampo(problema: Problema): string[] {
     const sinCampo: string[] = [];
     for (const { campo, mensaje } of problema.errores ?? []) {
@@ -196,7 +190,10 @@ export class NuevaTransferenciaComponent {
 
   private mostrarResumen(): void {
     this.resumenVisible.set(true);
-    // Esperar a que el resumen esté en el DOM para llevar el foco a él.
+    this.enfocarResumenCuandoAparezca();
+  }
+
+  private enfocarResumenCuandoAparezca(): void {
     setTimeout(() => this.resumen()?.nativeElement.focus());
   }
 }

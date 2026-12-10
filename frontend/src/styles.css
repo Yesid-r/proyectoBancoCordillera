@@ -1,36 +1,31 @@
-/* Fuente servida desde la propia aplicación: sin peticiones a terceros. */
 @import '@fontsource/ibm-plex-sans/400.css';
 @import '@fontsource/ibm-plex-sans/500.css';
 @import '@fontsource/ibm-plex-sans/600.css';
 @import '@fontsource/ibm-plex-sans/700.css';
 
-/*
- * Tokens de diseño. Contrastes verificados para WCAG 2.2 AA:
- * texto 4.5:1 como mínimo y bordes de controles 3:1 como mínimo.
- */
 :root {
   color-scheme: light;
 
-  --marca: #0b2a4a;            /* azul marino: 14.6:1 con blanco */
+  --marca: #0b2a4a;
   --sobre-marca: #ffffff;
-  --primario: #1d4ed8;         /* 6.7:1 con blanco */
+  --primario: #1d4ed8;
   --primario-hover: #1e40af;
   --sobre-primario: #ffffff;
-  --foco: #b45309;             /* anillo de foco ámbar: 4.6:1 sobre blanco, distinto del azul */
+  --foco: #b45309;
   --foco-sobre-marca: #fbbf24;
 
   --fondo: #f1f5f9;
   --superficie: #ffffff;
   --superficie-suave: #f8fafc;
-  --texto: #0f172a;            /* 17.9:1 */
-  --texto-secundario: #475569; /* 7.6:1 */
+  --texto: #0f172a;
+  --texto-secundario: #475569;
   --borde: #cbd5e1;
-  --borde-control: #64748b;    /* 4.8:1: controles visibles (1.4.11) */
+  --borde-control: #64748b;
 
-  --error: #b91c1c;            /* 6.5:1 */
+  --error: #b91c1c;
   --sobre-error: #ffffff;
   --error-fondo: #fef2f2;
-  --exito: #15803d;            /* 5.0:1 */
+  --exito: #15803d;
   --exito-fondo: #f0fdf4;
 
   --espacio-1: 0.25rem;
@@ -52,7 +47,7 @@
     color-scheme: dark;
 
     --marca: #0b2a4a;
-    --primario: #93c5fd;       /* 9.6:1 sobre la superficie oscura */
+    --primario: #93c5fd;
     --primario-hover: #bfdbfe;
     --sobre-primario: #0b1220;
     --foco: #fbbf24;
@@ -60,10 +55,10 @@
     --fondo: #0b1220;
     --superficie: #111a2e;
     --superficie-suave: #18233a;
-    --texto: #e2e8f0;          /* 13.6:1 */
-    --texto-secundario: #a7b4c6; /* 7.7:1 */
+    --texto: #e2e8f0;
+    --texto-secundario: #a7b4c6;
     --borde: #2a3954;
-    --borde-control: #7c8aa0;  /* 4.6:1 */
+    --borde-control: #7c8aa0;
 
     --error: #fca5a5;
     --sobre-error: #0b1220;
@@ -103,7 +98,6 @@ a {
   color: var(--primario);
 }
 
-/* Contenedor de cada bloque de la pantalla. */
 .tarjeta {
   padding: var(--espacio-5);
   background: var(--superficie);
@@ -116,7 +110,6 @@ a {
   font-size: 1.25rem;
 }
 
-/* Texto solo para lectores de pantalla. */
 .solo-lector {
   position: absolute;
   width: 1px;

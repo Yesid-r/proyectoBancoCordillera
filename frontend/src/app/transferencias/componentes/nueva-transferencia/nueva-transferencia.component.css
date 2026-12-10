@@ -73,7 +73,6 @@ select:focus-visible {
   color: var(--error);
 }
 
-/* El error no depende solo del color: lleva un símbolo además del texto. */
 .error::before {
   content: '!';
   display: inline-grid;
@@ -107,7 +106,6 @@ select:focus-visible {
   pointer-events: none;
 }
 
-/* ---------- Resumen de errores ---------- */
 .resumen-errores {
   margin-bottom: var(--espacio-5);
   padding: var(--espacio-4);
@@ -137,7 +135,6 @@ select:focus-visible {
   font-weight: 600;
 }
 
-/* ---------- Avisos ---------- */
 .aviso-contenedor:empty {
   display: none;
 }
@@ -173,7 +170,6 @@ select:focus-visible {
   margin-top: 0.1rem;
 }
 
-/* ---------- Resumen del cobro ---------- */
 .cobro {
   padding: var(--espacio-4);
   background: var(--superficie-suave);
@@ -219,7 +215,6 @@ select:focus-visible {
   font-weight: 700;
 }
 
-/* ---------- Botón ---------- */
 .boton-principal {
   display: inline-flex;
   align-items: center;

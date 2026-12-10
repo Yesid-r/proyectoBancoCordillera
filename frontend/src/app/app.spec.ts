@@ -5,8 +5,8 @@ import { Router, provideRouter } from '@angular/router';
 import axe from 'axe-core';
 import { AppComponent } from './app.component';
 import { routes } from './app.routes';
-import { PaginaTransferencias } from './core/modelos';
-import { clienteInterceptor } from './core/sesion';
+import { PaginaTransferencias } from './core/modelos/transferencia.modelo';
+import { clienteInterceptor } from './core/interceptores/cliente.interceptor';
 
 const URL = '/api/v1/cuentas/1002/transferencias';
 
@@ -28,7 +28,6 @@ function pagina(cursor: string | null, desde: number, cantidad: number): PaginaT
   };
 }
 
-/** Revisión automática WCAG 2.0/2.1/2.2 A y AA con axe-core. */
 async function revisarAccesibilidad(elemento: HTMLElement): Promise<axe.Result[]> {
   const resultado = await axe.run(elemento, {
     runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] },

@@ -1,6 +1,5 @@
 import { Component } from '@angular/core';
 
-/** Ruta vacía para comprobar que el formulario se conserva al cambiar de opción del menú. */
 @Component({
   selector: 'app-otra-opcion',
   template: `

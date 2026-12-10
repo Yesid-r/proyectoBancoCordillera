@@ -1,15 +1,12 @@
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, TimeoutError, defer, retry, throwError, timeout, timer } from 'rxjs';
-import { NuevaTransferencia, PaginaTransferencias, TransferenciaRegistrada } from '../core/modelos';
+import { NuevaTransferencia, PaginaTransferencias, TransferenciaRegistrada } from '../../core/modelos/transferencia.modelo';
 
-/** Si el registro no responde en 3 s se reintenta hasta 2 veces con la misma Idempotency-Key. */
 export const TIEMPO_ESPERA_REGISTRO_MS = 3_000;
 export const REINTENTOS_REGISTRO = 2;
-/** La consulta no se reintenta sola: reintentos automáticos de consultas lentas causaron el incidente del 2 de diciembre. */
 export const TIEMPO_ESPERA_CONSULTA_MS = 5_000;
 
-/** Solo se reintenta cuando no sabemos qué pasó o el servidor pidió reintentar (503). */
 export function esReintentable(error: unknown): boolean {
   return (
     error instanceof TimeoutError ||
@@ -27,7 +24,7 @@ export class TransferenciasApi {
         headers: { 'Idempotency-Key': idempotencyKey },
       }),
     ).pipe(
-      // Al vencer, timeout cancela la petición HTTP en curso: no se acumulan peticiones pendientes.
+
       timeout(TIEMPO_ESPERA_REGISTRO_MS),
       retry({
         count: REINTENTOS_REGISTRO,

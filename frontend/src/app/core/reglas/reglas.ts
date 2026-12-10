@@ -1,9 +1,5 @@
 import { AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
 
-/**
- * Reglas de la transferencia, espejo de ReglasTransferencia.java en el servidor.
- * Si cambias una, cambia la otra: el servidor siempre vuelve a validar.
- */
 export const REGLAS = {
   montoMinimo: 1_000,
   montoMaximo: 3_000_000,
@@ -28,16 +24,14 @@ export function nombreBanco(codigo: string): string {
   return BANCOS.find((b) => b.codigo === codigo)?.nombre ?? codigo;
 }
 
-/** GMF: 4 por cada 1.000 pesos, redondeado al peso más cercano. Igual que Gmf.java. */
 export function calcularGmf(monto: number, cuentaExenta: boolean): number {
   return cuentaExenta ? 0 : Math.floor((monto * 4 + 500) / 1000);
 }
 
-/** El monto llega como texto del input: solo dígitos y dentro del rango permitido. */
 export const validarMonto: ValidatorFn = (control: AbstractControl<string>): ValidationErrors | null => {
   const valor = (control.value ?? '').trim();
   if (valor === '') {
-    return null; // lo reporta Validators.required
+    return null;
   }
   if (!/^\d+$/.test(valor)) {
     return { entero: true };
@@ -52,7 +46,6 @@ export const validarMonto: ValidatorFn = (control: AbstractControl<string>): Val
   return null;
 };
 
-/** Mensajes en el mismo tono que los del servidor. */
 const MENSAJES: Record<string, Record<string, string>> = {
   cuentaDestino: {
     required: 'Ingresa la cuenta destino.',

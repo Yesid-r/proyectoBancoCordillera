@@ -1,5 +1,3 @@
-/** Contrato del API de transferencias (ver README del repositorio). */
-
 export interface NuevaTransferencia {
   cuentaDestino: string;
   bancoDestino: string;
@@ -36,7 +34,6 @@ export interface PaginaTransferencias {
   siguienteCursor: string | null;
 }
 
-/** Error RFC 9457 que devuelve el servidor. */
 export interface Problema {
   type?: string;
   title?: string;

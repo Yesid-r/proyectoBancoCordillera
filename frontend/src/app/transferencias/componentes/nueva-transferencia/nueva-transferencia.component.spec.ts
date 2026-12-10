@@ -1,9 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
-import { formatearPesos } from '../core/formato';
-import { CuentaResumen } from '../core/modelos';
-import { FormularioTransferenciaEstado } from './formulario-transferencia.estado';
+import { formatearPesos } from '../../../core/formato/formato';
+import { CuentaResumen } from '../../../core/modelos/transferencia.modelo';
+import { FormularioTransferenciaEstado } from '../../servicios/formulario-transferencia.estado';
 import { NuevaTransferenciaComponent } from './nueva-transferencia.component';
 
 const URL = '/api/v1/cuentas/1002/transferencias';
