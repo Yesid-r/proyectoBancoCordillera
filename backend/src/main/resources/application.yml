@@ -6,8 +6,12 @@ spring:
     username: ${DB_USER:cordillera}
     password: ${DB_PASSWORD:cordillera}
     pool:
-      initial-size: 5
+      # Pool precalentado y lleno: bajo carga nunca se paga la creación de una conexión
+      # (TCP + autenticación) dentro del tiempo de espera de una petición.
+      initial-size: 20
+      min-idle: 20
       max-size: 20
+      max-create-connection-time: 5s
       # Si no hay conexión libre en 2 s se responde 503 en vez de hacer esperar al cliente
       # más allá de su timeout de 3 s (incidente del 2 de diciembre, línea 17).
       max-acquire-time: 2s
