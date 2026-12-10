@@ -1,0 +1,63 @@
+<h1>Transferencias</h1>
+
+@if (cuenta(); as c) {
+  <section class="saldo" aria-labelledby="titulo-saldo">
+    <h2 id="titulo-saldo" class="saldo-etiqueta">Saldo disponible</h2>
+    <p class="saldo-valor">{{ c.saldoDisponible | pesos }}</p>
+    <p class="saldo-cuenta">
+      Cuenta corriente {{ c.numero }}
+      @if (c.exentaGmf) {
+        <span class="etiqueta">Exenta de GMF</span>
+      }
+    </p>
+  </section>
+
+  <div class="columnas">
+    <app-nueva-transferencia [cuenta]="c" (registrada)="alRegistrar($event)" />
+
+    <section class="tarjeta" aria-labelledby="titulo-recientes">
+      <h2 id="titulo-recientes">Transferencias recientes</h2>
+
+      @if (transferencias().length === 0) {
+        <p class="vacio">Aún no has hecho transferencias desde esta cuenta.</p>
+      } @else {
+        <ol class="movimientos">
+          @for (t of transferencias(); track t.id; let i = $index) {
+            <li class="movimiento" [id]="'movimiento-' + i" tabindex="-1">
+              <div class="movimiento-principal">
+                <p class="movimiento-destino">{{ nombreBanco(t.bancoDestino) }} · {{ t.cuentaDestino }}</p>
+                <p class="movimiento-descripcion">{{ t.descripcion || 'Sin descripción' }}</p>
+                <p class="movimiento-fecha"><time [attr.datetime]="t.creadaEn">{{ t.creadaEn | fecha }}</time></p>
+              </div>
+              <div class="movimiento-montos">
+                <p class="movimiento-total">
+                  <span class="solo-lector">Total debitado: </span>−{{ t.totalDebitado | pesos }}
+                </p>
+                <p class="movimiento-detalle">Monto {{ t.monto | pesos }} · GMF {{ t.gmf | pesos }}</p>
+              </div>
+            </li>
+          }
+        </ol>
+      }
+
+      <p class="solo-lector" role="status">{{ anuncio() }}</p>
+
+      @if (errorCarga() && cuenta()) {
+        <p class="error-carga" role="alert">{{ errorCarga() }}</p>
+      }
+
+      @if (siguienteCursor()) {
+        <button type="button" class="boton-secundario" (click)="verMas()" [attr.aria-disabled]="cargando()">
+          {{ cargando() ? 'Cargando…' : 'Ver más transferencias' }}
+        </button>
+      }
+    </section>
+  </div>
+} @else if (errorCarga()) {
+  <div class="tarjeta" role="alert">
+    <p>{{ errorCarga() }}</p>
+    <button type="button" class="boton-secundario" (click)="reintentar()">Reintentar</button>
+  </div>
+} @else {
+  <p role="status">Cargando tu cuenta…</p>
+}

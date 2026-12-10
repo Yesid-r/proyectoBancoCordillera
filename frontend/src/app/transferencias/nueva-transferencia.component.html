@@ -1,0 +1,155 @@
+<section class="tarjeta" aria-labelledby="titulo-nueva">
+  <h2 id="titulo-nueva">Nueva transferencia</h2>
+  <p class="nota">Todos los campos son obligatorios, excepto la descripción.</p>
+
+  @if (resumenVisible() && erroresResumen().length > 0) {
+    <div class="resumen-errores" tabindex="-1" #resumenErrores aria-labelledby="titulo-resumen-errores">
+      <h3 id="titulo-resumen-errores">
+        {{ erroresResumen().length === 1 ? 'Revisa 1 campo' : 'Revisa ' + erroresResumen().length + ' campos' }}
+      </h3>
+      <ul>
+        @for (e of erroresResumen(); track e.campo) {
+          <li>
+            <a [href]="'#' + e.campo" (click)="irAlCampo($event, e.campo)">{{ e.etiqueta }}: {{ e.mensaje }}</a>
+          </li>
+        }
+      </ul>
+    </div>
+  }
+
+  <!-- Las regiones vivas existen siempre para que los lectores de pantalla anuncien sus cambios. -->
+  <div role="alert" class="aviso-contenedor">
+    @if (errorGeneral(); as error) {
+      <p class="aviso aviso--error">
+        <svg class="icono" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+          <path fill="currentColor" d="M10 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16Zm-.9 4h1.8v5.5H9.1V6Zm0 7h1.8v1.8H9.1V13Z" />
+        </svg>
+        <span>{{ error }}</span>
+      </p>
+    }
+  </div>
+  <div role="status" class="aviso-contenedor">
+    @if (confirmacion(); as texto) {
+      <p class="aviso aviso--exito">
+        <svg class="icono" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+          <path fill="currentColor" d="M10 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16Zm-1.2 11.6L5.2 10l1.3-1.3 2.3 2.3 4.7-4.7 1.3 1.3-6 6Z" />
+        </svg>
+        <span>{{ texto }}</span>
+      </p>
+    }
+  </div>
+
+  <form [formGroup]="form" (ngSubmit)="enviar()" novalidate>
+    <div class="campo" [class.campo--invalido]="invalido('cuentaDestino')">
+      <label for="cuentaDestino">Cuenta destino</label>
+      <p id="cuentaDestino-ayuda" class="ayuda">Entre 10 y 14 dígitos, sin espacios ni guiones.</p>
+      <input
+        id="cuentaDestino"
+        type="text"
+        inputmode="numeric"
+        autocomplete="off"
+        maxlength="14"
+        formControlName="cuentaDestino"
+        [attr.aria-invalid]="invalido('cuentaDestino')"
+        [attr.aria-describedby]="describirCon('cuentaDestino')"
+      />
+      @if (mensaje('cuentaDestino'); as m) {
+        <p id="cuentaDestino-error" class="error">{{ m }}</p>
+      }
+    </div>
+
+    <div class="campo" [class.campo--invalido]="invalido('bancoDestino')">
+      <label for="bancoDestino">Banco</label>
+      <select
+        id="bancoDestino"
+        formControlName="bancoDestino"
+        [attr.aria-invalid]="invalido('bancoDestino')"
+        [attr.aria-describedby]="describirCon('bancoDestino', false)"
+      >
+        <option value="">Selecciona un banco</option>
+        @for (banco of bancos; track banco.codigo) {
+          <option [value]="banco.codigo">{{ banco.nombre }}</option>
+        }
+      </select>
+      @if (mensaje('bancoDestino'); as m) {
+        <p id="bancoDestino-error" class="error">{{ m }}</p>
+      }
+    </div>
+
+    <div class="campo" [class.campo--invalido]="invalido('monto')">
+      <label for="monto">Monto</label>
+      <p id="monto-ayuda" class="ayuda">En pesos, sin puntos. Entre $&nbsp;1.000 y $&nbsp;3.000.000.</p>
+      <div class="entrada-pesos">
+        <span class="prefijo" aria-hidden="true">$</span>
+        <input
+          id="monto"
+          type="text"
+          inputmode="numeric"
+          autocomplete="off"
+          maxlength="7"
+          formControlName="monto"
+          [attr.aria-invalid]="invalido('monto')"
+          [attr.aria-describedby]="describirCon('monto')"
+        />
+      </div>
+      @if (mensaje('monto'); as m) {
+        <p id="monto-error" class="error">{{ m }}</p>
+      }
+    </div>
+
+    <div class="campo" [class.campo--invalido]="invalido('descripcion')">
+      <label for="descripcion">Descripción <span class="opcional">(opcional)</span></label>
+      <p id="descripcion-ayuda" class="ayuda">
+        La verás en tu lista de transferencias. {{ largoDescripcion() }} de {{ reglas.descripcionMaxima }} caracteres.
+      </p>
+      <input
+        id="descripcion"
+        type="text"
+        autocomplete="off"
+        [attr.maxlength]="reglas.descripcionMaxima"
+        formControlName="descripcion"
+        [attr.aria-invalid]="invalido('descripcion')"
+        [attr.aria-describedby]="describirCon('descripcion')"
+      />
+      @if (mensaje('descripcion'); as m) {
+        <p id="descripcion-error" class="error">{{ m }}</p>
+      }
+    </div>
+
+    <div class="cobro" id="resumen-cobro">
+      <h3 class="cobro-titulo">Lo que se debitará</h3>
+      @if (total() !== null) {
+        <dl>
+          <div class="cobro-fila">
+            <dt>Monto</dt>
+            <dd>{{ montoValido() | pesos }}</dd>
+          </div>
+          <div class="cobro-fila">
+            <dt>GMF (4 por mil)</dt>
+            <dd>{{ cuenta().exentaGmf ? 'Cuenta exenta' : (gmf() | pesos) }}</dd>
+          </div>
+          <div class="cobro-fila cobro-fila--total">
+            <dt>Total a debitar</dt>
+            <dd data-prueba="total">{{ total() | pesos }}</dd>
+          </div>
+        </dl>
+      } @else {
+        <p class="ayuda">Ingresa un monto válido para ver el GMF y el total a debitar.</p>
+      }
+    </div>
+
+    <button
+      type="submit"
+      class="boton-principal"
+      [attr.aria-disabled]="estado.enviando()"
+      aria-describedby="resumen-cobro"
+    >
+      @if (estado.enviando()) {
+        <span class="girando" aria-hidden="true"></span>
+        Enviando…
+      } @else {
+        Enviar transferencia
+      }
+    </button>
+  </form>
+</section>

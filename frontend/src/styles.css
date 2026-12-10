@@ -1,1 +1,139 @@
-/* You can add global styles to this file, and also import other style files */
+/* Fuente servida desde la propia aplicación: sin peticiones a terceros. */
+@import '@fontsource/ibm-plex-sans/400.css';
+@import '@fontsource/ibm-plex-sans/500.css';
+@import '@fontsource/ibm-plex-sans/600.css';
+@import '@fontsource/ibm-plex-sans/700.css';
+
+/*
+ * Tokens de diseño. Contrastes verificados para WCAG 2.2 AA:
+ * texto 4.5:1 como mínimo y bordes de controles 3:1 como mínimo.
+ */
+:root {
+  color-scheme: light;
+
+  --marca: #0b2a4a;            /* azul marino: 14.6:1 con blanco */
+  --sobre-marca: #ffffff;
+  --primario: #1d4ed8;         /* 6.7:1 con blanco */
+  --primario-hover: #1e40af;
+  --sobre-primario: #ffffff;
+  --foco: #b45309;             /* anillo de foco ámbar: 4.6:1 sobre blanco, distinto del azul */
+  --foco-sobre-marca: #fbbf24;
+
+  --fondo: #f1f5f9;
+  --superficie: #ffffff;
+  --superficie-suave: #f8fafc;
+  --texto: #0f172a;            /* 17.9:1 */
+  --texto-secundario: #475569; /* 7.6:1 */
+  --borde: #cbd5e1;
+  --borde-control: #64748b;    /* 4.8:1: controles visibles (1.4.11) */
+
+  --error: #b91c1c;            /* 6.5:1 */
+  --sobre-error: #ffffff;
+  --error-fondo: #fef2f2;
+  --exito: #15803d;            /* 5.0:1 */
+  --exito-fondo: #f0fdf4;
+
+  --espacio-1: 0.25rem;
+  --espacio-2: 0.5rem;
+  --espacio-3: 0.75rem;
+  --espacio-4: 1rem;
+  --espacio-5: 1.5rem;
+  --espacio-6: 2rem;
+  --espacio-8: 4rem;
+
+  --radio: 6px;
+  --radio-grande: 12px;
+  --texto-pequeno: 0.875rem;
+  --ancho-maximo: 72rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+
+    --marca: #0b2a4a;
+    --primario: #93c5fd;       /* 9.6:1 sobre la superficie oscura */
+    --primario-hover: #bfdbfe;
+    --sobre-primario: #0b1220;
+    --foco: #fbbf24;
+
+    --fondo: #0b1220;
+    --superficie: #111a2e;
+    --superficie-suave: #18233a;
+    --texto: #e2e8f0;          /* 13.6:1 */
+    --texto-secundario: #a7b4c6; /* 7.7:1 */
+    --borde: #2a3954;
+    --borde-control: #7c8aa0;  /* 4.6:1 */
+
+    --error: #fca5a5;
+    --sobre-error: #0b1220;
+    --error-fondo: #2a1215;
+    --exito: #86efac;
+    --exito-fondo: #0f2a1a;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--texto);
+  background: var(--fondo);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.25;
+}
+
+a {
+  color: var(--primario);
+}
+
+/* Contenedor de cada bloque de la pantalla. */
+.tarjeta {
+  padding: var(--espacio-5);
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-grande);
+}
+
+.tarjeta h2 {
+  margin: 0 0 var(--espacio-2);
+  font-size: 1.25rem;
+}
+
+/* Texto solo para lectores de pantalla. */
+.solo-lector {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
