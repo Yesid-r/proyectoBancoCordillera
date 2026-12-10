@@ -7,7 +7,7 @@ Corte vertical de la transferencia a otras cuentas: servicio reactivo (Spring Bo
 | Carpeta | Contenido |
 |---|---|
 | `backend/` | Servicio Spring Boot 3.5 (Java 17+, WebFlux, R2DBC) |
-| `frontend/` | Aplicación Angular 19 (en construcción) |
+| `frontend/` | Aplicación Angular 19 |
 | `docker-compose.yml` | PostgreSQL 16 para ejecutar el servicio localmente |
 
 ## Requisitos
@@ -79,4 +79,31 @@ curl -i -X POST http://localhost:8080/api/v1/cuentas/1002/transferencias \
 
 ## Frontend
 
-En construcción.
+### Instalar y ejecutar
+
+Con el backend corriendo (ver arriba):
+
+```bash
+cd frontend
+npm ci
+npm start                     # http://localhost:4200
+```
+
+El servidor de desarrollo redirige `/api` al backend (`proxy.conf.json`), así que no hace falta CORS. La sesión es la de la cliente P-1001 y la pantalla muestra su cuenta 1002.
+
+### Probar
+
+```bash
+cd frontend
+npm run test:ci
+```
+
+Corre las pruebas en Chrome headless, incluida la revisión automática de accesibilidad WCAG 2.2 AA con axe-core. Requiere Google Chrome instalado (o la variable `CHROME_BIN` apuntando a un Chrome o Chromium).
+
+## Todas las pruebas con un solo comando
+
+```bash
+./pruebas.sh
+```
+
+Corre las pruebas del backend y luego las del frontend; termina con error si alguna falla. En Windows se ejecuta desde Git Bash.

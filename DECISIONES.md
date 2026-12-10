@@ -12,6 +12,9 @@ Inicio: 2026-12-09 19:00 (America/Bogota) · Fin de la Parte 1: 19:22 · Fin: <p
 | S-06 | Si falta `X-Cliente-Id` se responde 400. | El gateway siempre lo envía; si falta, la petición no vino por el gateway o está mal formada. | Responder 401 si el banco lo trata como falta de autenticación. |
 | S-07 | La descripción se guarda sin espacios al inicio ni al final, y una descripción vacía se guarda como nula. | Evita descripciones "en blanco" en la lista del cliente. | Guardar el texto tal cual. |
 | S-08 | El cursor de paginación puede viajar en la URL. | Solo contiene fecha e id interno de la última transferencia entregada, no cuentas, montos ni descripciones, que es lo que prohíbe la política. | Enviarlo cifrado o en un encabezado. |
+| S-09 | "Encontrar el formulario como lo dejó" aplica al cambiar de opción del menú dentro de la aplicación, no al recargar la página ni al cerrar la pestaña. | La política prohíbe guardar datos de la transferencia en el almacenamiento del navegador; sin él, la memoria de la aplicación es lo único que puede conservarlos. | Haría falta guardar un borrador en el servidor, asociado a la sesión. |
+| S-10 | El cliente no valida saldo suficiente ni límite diario antes de enviar: solo muestra el total a debitar. | El saldo puede cambiar por otro canal entre la carga y el envío; el servidor es la autoridad y su error aparece junto al campo monto. | Agregar un aviso preventivo con el saldo cargado, sin bloquear el envío. |
+| S-11 | La sesión es la de P-1001 con la cuenta 1002, fija en el cliente. | El enunciado pide la pantalla para esa cuenta y aclara que no se espera autenticación real. | Leer cliente y cuenta del token y de la ruta. |
 
 ## Decisiones
 
@@ -188,7 +191,109 @@ Inicio: 2026-12-09 19:00 (America/Bogota) · Fin de la Parte 1: 19:22 · Fin: <p
 - **Por qué:** Es la versión más reciente compatible con el Node instalado.
 - **Dónde se ve:** `frontend/package.json`.
 
+### D-19 Estado del formulario en un servicio en memoria
+- **Tema:** diseño
+- **Contexto:** Producto pide que, al ir a otra opción del menú y volver, el formulario siga como estaba. La política del banco prohíbe guardar datos de la transferencia en localStorage, sessionStorage, IndexedDB, cookies o la URL.
+- **Alternativas consideradas:**
+  - sessionStorage: sobreviviría a la recarga, pero viola la política.
+  - Parámetros en la URL o `history.state`: viola la política (la URL) o se pierde al navegar por el menú.
+  - `RouteReuseStrategy` para no destruir el componente: conserva todo, pero mantiene vivo el componente entero y es más difícil de razonar y probar.
+  - Un servicio con `providedIn: 'root'` dueño del `FormGroup`.
+- **Decisión:** `FormularioTransferenciaEstado` es dueño del `FormGroup`; el componente solo lo muestra.
+- **Por qué:** El servicio vive mientras la aplicación esté abierta, así que el formulario (valores, errores y campos tocados) sobrevive al cambio de ruta sin tocar ningún almacenamiento.
+- **Consecuencias y trade-offs:** Al recargar la página el formulario se pierde (S-09). Verificado en `app.spec.ts` (navegación de ida y vuelta) y en `nueva-transferencia.component.spec.ts`, que también comprueba que no se llama a `localStorage`, `sessionStorage` ni se crean cookies.
+- **Dónde se ve:** `frontend/src/app/transferencias/formulario-transferencia.estado.ts`.
+
+### D-20 Una Idempotency-Key por intención, no por clic
+- **Tema:** seguridad
+- **Contexto:** En el incidente, el canal mostró «Intenta de nuevo» y el reintento manual llevó una Idempotency-Key nueva: 38 clientes quedaron con transferencias duplicadas (líneas 18 a 21 y 29 del registro).
+- **Alternativas consideradas:**
+  - Clave nueva por cada clic: reproduce el incidente.
+  - Clave fija mientras el formulario esté abierto: un cambio de monto con la misma clave daría 409.
+  - Clave atada a la huella de los datos.
+- **Decisión:** La clave se genera con `crypto.randomUUID()` la primera vez que se envían unos datos y se reutiliza mientras no cambien (reintentos automáticos, doble clic o reenvío tras un error de red). Se renueva si la persona cambia algún dato, tras un registro exitoso o tras un 409.
+- **Por qué:** Reenviar la misma intención nunca cobra dos veces, y una intención distinta nunca choca con la anterior.
+- **Consecuencias y trade-offs:** Si la persona quiere hacer a propósito dos transferencias idénticas seguidas, la segunda lleva otra clave porque el éxito de la primera la renueva.
+- **Dónde se ve:** `FormularioTransferenciaEstado.claveParaEnviar`.
+
+### D-21 Reintento automático solo del registro, con cancelación
+- **Tema:** operación
+- **Contexto:** El enunciado exige reintentar el registro hasta 2 veces si no hay respuesta en 3 s. En el incidente, el navegador reintentó también la consulta sin cancelar las peticiones anteriores y multiplicó la carga sobre la base (líneas 06, 11 y 14).
+- **Alternativas consideradas:** reintentar todo igual (repite el incidente); no reintentar nada (incumple el requisito); reintentar solo lo idempotente y necesario.
+- **Decisión:** El registro usa `timeout(3000)` + `retry` hasta 2 veces, solo ante falta de respuesta, error de red o 503, con la misma clave. Al vencer, el `timeout` cancela la petición HTTP anterior. La consulta tiene un timeout de 5 s, no se reintenta sola y no lanza una nueva si hay otra en curso.
+- **Por qué:** Los rechazos del servidor (400, 404, 409, 422) son definitivos y reintentarlos no cambia nada. La consulta no mueve dinero, así que la persona decide si reintenta.
+- **Consecuencias y trade-offs:** Si se agotan los reintentos, el mensaje dice que no sabemos si la transferencia quedó registrada y que reenviar es seguro, en lugar de «Intenta de nuevo». Verificado en `transferencias.api.spec.ts`.
+- **Dónde se ve:** `frontend/src/app/transferencias/transferencias.api.ts`.
+
+### D-22 Doble clic: bloqueo por estado y `aria-disabled`
+- **Tema:** diseño
+- **Contexto:** Un doble clic en Enviar no puede generar dos transferencias.
+- **Alternativas consideradas:** atributo `disabled` en el botón (el botón pierde el foco y los lectores de pantalla dejan de anunciarlo); `exhaustMap` sobre un flujo de clics (correcto, pero más difícil de leer); una señal `enviando` que ignora envíos mientras hay uno en curso.
+- **Decisión:** Señal `enviando` + `aria-disabled="true"` + texto «Enviando…». Si aun así llegaran dos peticiones, llevarían la misma clave y el servidor registraría una (D-05).
+- **Por qué:** Tres capas: la interfaz no envía dos veces, el cliente repite la clave y el servidor deduplica. Verificado con un doble clic que produce una sola petición.
+- **Dónde se ve:** `NuevaTransferenciaComponent.enviar`.
+
+### D-23 Validación del cliente como espejo de la del servidor
+- **Tema:** diseño
+- **Contexto:** La validación debe ser coherente en ambas capas.
+- **Alternativas consideradas:** un endpoint que entregue las reglas (más endpoints de los pedidos); generar el cliente desde un contrato OpenAPI (mejor a largo plazo, pero más herramientas para un solo formulario); constantes y mensajes duplicados a propósito.
+- **Decisión:** `reglas.ts` replica límites, patrón, lista de bancos, mensajes y la fórmula del GMF de `ReglasTransferencia.java` y `Gmf.java`, con un comentario cruzado. Las pruebas del cliente usan los mismos casos de GMF que `GmfTest.java`. El servidor siempre vuelve a validar.
+- **Por qué:** Es lo más simple que cumple, y los mensajes son idénticos en ambas capas.
+- **Consecuencias y trade-offs:** Hay dos lugares que cambiar; la guía de extensión lo indica paso a paso.
+- **Dónde se ve:** `frontend/src/app/core/reglas.ts`.
+
+### D-24 Errores junto al campo y resumen enfocable
+- **Tema:** diseño
+- **Contexto:** Los errores del servidor deben mostrarse junto al campo que corresponda, y la pantalla debe cumplir WCAG 2.2 AA (3.3.1 Identificación de errores, 3.3.3 Sugerencias ante errores).
+- **Alternativas consideradas:** solo un aviso general (no dice qué corregir); solo errores en línea (en un formulario largo la persona no ve todos).
+- **Decisión:** Cada error va debajo de su campo, enlazado con `aria-describedby` y `aria-invalid`. Al enviar con errores aparece un resumen con enlaces a cada campo y el foco pasa a él. Los errores del servidor (`errores[].campo`) se aplican al control con `setErrors({servidor})` y se borran al editar el campo. Los avisos generales usan `role="alert"` y la confirmación `role="status"`.
+- **Por qué:** Es el patrón recomendado para formularios accesibles; el resumen se basa en la guía de UI/UX consultada.
+- **Dónde se ve:** `nueva-transferencia.component.html`, `NuevaTransferenciaComponent.alFallar`.
+
+### D-25 Monto en un campo de texto numérico
+- **Tema:** diseño
+- **Contexto:** El monto es un entero en pesos.
+- **Alternativas consideradas:** `type="number"` (acepta `e`, `-`, decimales y cambia el valor con la rueda del ratón); un campo con máscara de miles (más código y problemas con lectores de pantalla); texto con `inputmode="numeric"`.
+- **Decisión:** `type="text"`, `inputmode="numeric"` y validación de solo dígitos; el valor formateado se ve en el resumen del cobro.
+- **Por qué:** Teclado numérico en móvil sin los problemas de `type="number"`.
+- **Dónde se ve:** `nueva-transferencia.component.html`, `validarMonto`.
+
+### D-26 Dirección visual y tokens de diseño
+- **Tema:** diseño
+- **Contexto:** Pantalla bancaria con contraste AA en tema claro y oscuro.
+- **Alternativas consideradas:** la paleta dorada y morada que sugirió la herramienta de UI/UX consultada (la misma herramienta desaconseja el morado y no transmite confianza bancaria); una librería de componentes (Angular Material: más peso y menos control del contraste); estilo minimalista con tokens CSS propios.
+- **Decisión:** Estilo minimalista suizo, azul marino de marca, azul solo para la acción principal, fuente IBM Plex Sans servida desde la propia aplicación (`@fontsource`, sin Google Fonts), variables CSS con contraste anotado y tema oscuro por `prefers-color-scheme`. Controles de al menos 48 px de alto y foco visible ámbar.
+- **Por qué:** Cumple contraste 4.5:1 en texto y 3:1 en bordes de controles, y no hace peticiones a terceros, lo que en un banco simplifica la política de contenido.
+- **Dónde se ve:** `frontend/src/styles.css`.
+
+### D-27 Pruebas del cliente con Karma y revisión con axe-core
+- **Tema:** pruebas
+- **Contexto:** Se exige una revisión automática de accesibilidad y pruebas con un solo comando.
+- **Alternativas consideradas:** Lighthouse o Playwright con axe sobre la aplicación desplegada (más realista, pero requiere backend levantado y más herramientas); Jest (no es el estándar de Angular 19); Karma con Chrome headless y axe-core dentro de las pruebas.
+- **Decisión:** Karma + Jasmine (lo que trae Angular 19) y `axe.run` sobre la pantalla completa, con las reglas WCAG 2.0, 2.1 y 2.2 A y AA, en estado inicial y con errores visibles.
+- **Por qué:** La revisión de accesibilidad corre con el mismo comando que el resto de pruebas, sin servidores.
+- **Consecuencias y trade-offs:** axe detecta cerca de la mitad de los problemas WCAG; el resto (orden de lectura, calidad de los mensajes) requiere revisión manual con lector de pantalla, que no hice (ver "Lo que dejé fuera").
+- **Dónde se ve:** `frontend/src/app/app.spec.ts`.
+
+### D-28 El interceptor simula el gateway y un proxy evita CORS
+- **Tema:** seguridad
+- **Contexto:** Todas las peticiones llegan con `X-Cliente-Id` desde el gateway; en local no hay gateway.
+- **Alternativas consideradas:** habilitar CORS en el servicio (abre el API a otros orígenes); un proxy del servidor de desarrollo de Angular.
+- **Decisión:** Un interceptor agrega `X-Cliente-Id: P-1001` solo a las rutas `/api/`, y `proxy.conf.json` redirige `/api` a `localhost:8080`.
+- **Por qué:** El servicio no necesita CORS, igual que detrás del gateway.
+- **Consecuencias y trade-offs:** En producción el interceptor se elimina: el gateway es quien pone el encabezado.
+- **Dónde se ve:** `frontend/src/app/core/sesion.ts`, `frontend/proxy.conf.json`.
+
+### D-29 Lista reciente de 10 en 10 con anuncio y foco
+- **Tema:** diseño
+- **Contexto:** Lista de transferencias recientes con la opción de ver más.
+- **Alternativas consideradas:** desplazamiento infinito (difícil con teclado y lector de pantalla, y oculta el pie de página); paginación numerada (no existe con cursor); botón «Ver más transferencias».
+- **Decisión:** Páginas de 10 con un botón. Al cargar más, una región `role="status"` anuncia cuántas llegaron y el foco pasa a la primera nueva. El total debitado lleva texto solo para lectores de pantalla («Total debitado:»).
+- **Por qué:** Es predecible con teclado y deja a la persona leyendo donde siguen los datos nuevos.
+- **Dónde se ve:** `transferencias.page.html`, `TransferenciasPage.anunciarNuevas`.
+
 ## Lo que dejé fuera y por qué
+- Revisión manual con lector de pantalla (NVDA o JAWS) y prueba manual en Edge y Firefox: no alcanzó el tiempo. La revisión automática con axe cubre solo parte de WCAG; las pruebas corren en Chrome.
 
 ## Si tuviera más tiempo
 - Expirar las Idempotency-Key (por ejemplo, a las 24 horas) para que el índice único no crezca sin límite.
