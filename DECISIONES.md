@@ -1,5 +1,5 @@
 # Registro de decisiones — DS-FS-20261209-ybrf
-Inicio: 2026-12-09 19:00 (America/Bogota) · Fin de la Parte 1: 19:22 · Fin: <pendiente>
+Inicio: 2026-12-09 19:00 (America/Bogota) · Fin de la Parte 1: 19:22 · Fin: 20:30
 
 ## Supuestos
 | # | Supuesto | Por qué lo asumí | Qué cambiaría si es falso |
@@ -292,10 +292,76 @@ Inicio: 2026-12-09 19:00 (America/Bogota) · Fin de la Parte 1: 19:22 · Fin: <p
 - **Por qué:** Es predecible con teclado y deja a la persona leyendo donde siguen los datos nuevos.
 - **Dónde se ve:** `transferencias.page.html`, `TransferenciasPage.anunciarNuevas`.
 
+### D-30 Pool de conexiones precalentado
+- **Tema:** rendimiento
+- **Contexto:** En la primera medición, el 7 % de los registros respondió 503: el pool arrancaba con 5 conexiones y, bajo carga, crear las demás a través del reenvío de puertos de Docker superaba los 2 s de espera. El mismo efecto hizo fallar un arranque del servicio.
+- **Alternativas consideradas:** subir la espera máxima a más de 3 s (el canal ya se habría rendido); un pool más grande (el incidente mostró que solo traslada la carga a la base, l.26); crear todas las conexiones al iniciar.
+- **Decisión:** `initial-size` = `min-idle` = `max-size` = 20 y `max-create-connection-time` de 5 s, separado de la espera de 2 s por una conexión libre.
+- **Por qué:** Bajo carga nunca se paga la creación de una conexión dentro del tiempo de una petición.
+- **Consecuencias y trade-offs:** 20 conexiones abiertas siempre por instancia; con muchas instancias hay que cuidar el `max_connections` de PostgreSQL.
+- **Dónde se ve:** `backend/src/main/resources/application.yml`, commit `perf(backend): pool R2DBC precalentado`.
+
+### D-31 Medición de rendimiento con k6 y tres escenarios
+- **Tema:** pruebas
+- **Contexto:** Se exige p95 ≤ 300 ms en la consulta y ≤ 400 ms en el registro, con 20 peticiones concurrentes y la cuenta 7788 cargada con al menos 100.000 transferencias.
+- **Alternativas consideradas:** una prueba de JUnit con `Flux.range` (sin herramientas extra, pero mide desde dentro de la JVM y reporta percentiles a mano); Gatling (más pesado de configurar); k6 en Docker (no requiere instalación y reporta p95 con umbrales que fallan la ejecución).
+- **Decisión:** `perf/medir.sh` carga la semilla (`perf/semilla-7788.sql`: 100.000 transferencias en la 7788 repartidas en un año y 20 cuentas de prueba 9001 a 9020 de la misma empresa) y ejecuta `perf/carga.js` con 20 usuarios por escenario durante 30 s: consulta (50 % primera página y 50 % páginas profundas con cursor al azar), registro desde 20 cuentas distintas y registro de los 20 usuarios sobre la misma cuenta.
+- **Por qué:** El enunciado pide 20 peticiones concurrentes sin decir que sean sobre la misma cuenta. Medí el caso típico (cuentas distintas) contra el umbral, y el peor caso (misma cuenta) como dato, para no ocultarlo.
+- **Resultados** (105.797 transferencias en la 7788; `perf/resultados.txt`):
+
+  | Escenario | p95 | Meta | Errores |
+  |---|---|---|---|
+  | Consulta | 142 ms | ≤ 300 ms ✅ | 0 % |
+  | Registro desde cuentas distintas | 164 ms | ≤ 400 ms ✅ | 0 % |
+  | Registro de 20 usuarios sobre la misma cuenta | 2,01 s | sin meta ⚠️ | 6,9 % (503) |
+
+- **Consecuencias y trade-offs:** Entorno de desarrollo (Docker Desktop en Windows), no de producción (RIESGOS R-10). El peor caso queda como riesgo abierto (R-01).
+- **Dónde se ve:** `perf/`.
+
+### D-32 No reescribí el débito como una sentencia atómica
+- **Tema:** proceso
+- **Contexto:** El peor caso de la medición (20 usuarios sobre la misma cuenta) no cumple 400 ms, porque el bloqueo de la fila se mantiene durante 5 viajes a la base.
+- **Alternativas consideradas:** reescribir el registro como `UPDATE … WHERE saldo >= … RETURNING` + `INSERT` en una sola sentencia (el bloqueo duraría solo lo que tarda la base, pero las reglas pasarían en parte al SQL y había que rehacer y volver a probar el caso de uso a 30 minutos del cierre); dejar el diseño de D-04, medirlo y documentarlo.
+- **Decisión:** Mantener D-04 y documentar el riesgo con su mitigación y cómo verificarla.
+- **Por qué:** El requisito medido se cumple, el saldo y la idempotencia siguen correctos bajo contención (el 503 se reintenta con la misma clave sin duplicar) y un cambio grande sin tiempo para probarlo era más riesgoso que el problema.
+- **Consecuencias y trade-offs:** Deuda explícita: RIESGOS R-01.
+- **Dónde se ve:** `RIESGOS.md`.
+
+## Qué probé, qué no y por qué
+
+| Qué | Cómo | Resultado |
+|---|---|---|
+| Reglas de negocio (GMF, exentas, límite diario, cambio de día, saldo, misma cuenta) | 17 pruebas unitarias del dominio, sin Spring ni base | Pasan |
+| Contrato HTTP: 201, 400 con `errores`, 404, 409, los tres 422, encabezados faltantes o inválidos, monto con decimales | 21 pruebas de integración contra PostgreSQL real (Testcontainers) | Pasan |
+| Concurrencia: saldo nunca negativo | 20 POST simultáneos sobre la cuenta 2001 | Exactamente 6 registradas, saldo 48.800 |
+| Idempotencia bajo concurrencia | 10 POST simultáneos con la misma clave | 1 transferencia |
+| Paginación por cursor | Tres páginas encadenadas, orden y fin de la lista | Pasan |
+| Cliente: reglas espejo, reintentos con la misma clave y cancelación, no reintentar rechazos, doble clic, errores del servidor junto al campo, resumen enfocable, formulario conservado al navegar, sin almacenamiento del navegador | 20 pruebas con Karma en Chrome headless | Pasan |
+| Accesibilidad WCAG 2.2 AA automática | axe-core sobre la pantalla completa, en estado inicial y con errores | 0 violaciones |
+| Rendimiento | k6, ver D-31 | Cumple en consulta y registro; peor caso documentado |
+| Diseño responsivo | Capturas en escritorio y a 375 px, tema claro y oscuro | Revisado a ojo; corregí dos detalles |
+
+Todo lo automatizado corre con `./pruebas.sh`; el rendimiento, con `./perf/medir.sh`.
+
+**Lo que no probé:**
+- **Lector de pantalla y navegación solo con teclado de punta a punta:** no hubo tiempo. axe cubre una parte de WCAG (RIESGOS R-09).
+- **Edge y Firefox:** las pruebas corren solo en Chrome. El código no usa nada exclusivo de Chrome, pero no lo verifiqué (R-09).
+- **Cambio de día real del límite diario** con el reloj fijado a las 23:59 y 00:00 de Bogotá en una prueba de integración: solo está la prueba unitaria (R-05).
+- **Rendimiento con 2,4 millones de filas y en un entorno como el de producción** (R-10).
+- **Pruebas de extremo a extremo** con navegador real contra el servicio (Playwright o Cypress): verifiqué el flujo a mano y con capturas.
+
 ## Lo que dejé fuera y por qué
 - Revisión manual con lector de pantalla (NVDA o JAWS) y prueba manual en Edge y Firefox: no alcanzó el tiempo. La revisión automática con axe cubre solo parte de WCAG; las pruebas corren en Chrome.
+- Débito en una sola sentencia atómica para cuentas con muchos usuarios concurrentes (D-32, R-01).
+- Pools separados para consulta y registro (R-02): los timeouts mitigan, pero no aíslan.
+- Autenticación real, despliegue en la nube y más endpoints o pantallas: el enunciado los excluye.
+- Total de registros y "ir a la última página" en la consulta: se quitaron a propósito porque causaron el incidente (D-08).
 
 ## Si tuviera más tiempo
 - Expirar las Idempotency-Key (por ejemplo, a las 24 horas) para que el índice único no crezca sin límite.
 - Separar los pools de conexiones de consulta y de registro (bulkhead), para que una consulta lenta nunca deje sin conexiones al registro.
 - Migraciones con Flyway.
+- Débito atómico (R-01) y volver a medir el escenario `registro_misma_cuenta` hasta cumplir 400 ms.
+- Aviso al recargar con el formulario a medio llenar (R-08).
+- Pruebas de extremo a extremo con Playwright en Chrome, Edge y Firefox, con axe incluido.
+- Generar el cliente de la API desde un contrato OpenAPI para eliminar la duplicación de reglas (R-04).

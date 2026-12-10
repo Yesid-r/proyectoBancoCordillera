@@ -107,3 +107,28 @@ Corre las pruebas en Chrome headless, incluida la revisión automática de acces
 ```
 
 Corre las pruebas del backend y luego las del frontend; termina con error si alguna falla. En Windows se ejecuta desde Git Bash.
+
+## Medición de rendimiento
+
+Con `docker compose up -d` y el backend corriendo:
+
+```bash
+./perf/medir.sh
+```
+
+Carga 100.000 transferencias en la cuenta 7788 (solo si faltan) y 20 cuentas de prueba, y ejecuta k6 en Docker con 20 usuarios concurrentes por escenario. Falla si la consulta supera p95 de 300 ms o el registro p95 de 400 ms. El resultado queda en `perf/resultados.txt`.
+
+| Escenario | p95 medido | Meta |
+|---|---|---|
+| Consulta de la cuenta 7788 (primera página y páginas profundas) | 142 ms | ≤ 300 ms |
+| Registro desde 20 cuentas distintas | 164 ms | ≤ 400 ms |
+| Registro de 20 usuarios sobre la misma cuenta (peor caso, informativo) | 2,01 s | ver `RIESGOS.md` R-01 |
+
+## Documentos de la entrega
+
+| Archivo | Contenido |
+|---|---|
+| `DECISIONES.md` | Supuestos, decisiones con alternativas, qué se probó y qué no |
+| `INCIDENTE.md` | Análisis del incidente del 2 de diciembre y cómo lo previene este corte |
+| `RIESGOS.md` | Riesgos técnicos con probabilidad, impacto y mitigación verificable |
+| `GUIA-EXTENSION.md` | Paso a paso para agregar la referencia de pago |
