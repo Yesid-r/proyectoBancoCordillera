@@ -181,7 +181,7 @@ Inicio: 2026-12-09 19:00 (America/Bogota) · Fin de la Parte 1: 19:22 · Fin: 20
 - **Contexto:** La política exige que las cuentas destino se escriban enmascaradas en los logs.
 - **Alternativas consideradas:** registrar el objeto completo (filtra datos); un filtro de logback que enmascare por patrón (frágil); registrar solo campos elegidos y enmascarados.
 - **Decisión:** Una línea por transferencia con id, cuentas enmascaradas y banco; sin montos ni descripciones. Los errores al cliente nunca incluyen detalles internos.
-- **Dónde se ve:** `RegistrarTransferencia`, `ManejadorErrores`.
+- **Dónde se ve:** `TransferenciaController`, `ManejadorErrores` (ver D-34).
 
 ### D-18 Angular 19
 - **Tema:** stack
@@ -336,6 +336,22 @@ Inicio: 2026-12-09 19:00 (America/Bogota) · Fin de la Parte 1: 19:22 · Fin: 20
 - **Consecuencias y trade-offs:** Las clases que antes eran de paquete ahora son públicas para cruzar subpaquetes. El paquete `excepciones` no depende de ninguna otra capa, así que el dominio puede usarlo sin romper la regla de dependencias.
 - **Dónde se ve:** `backend/src/main/java/co/bancocordillera/transferencias/`, `frontend/src/app/`.
 
+### D-34 Logs en los bordes con id de petición, no en todas partes
+- **Tema:** operación
+- **Contexto:** Hay que saber qué le pasó a cada petición sin llenar los logs de ruido ni filtrar datos sensibles. El registro del incidente sirvió para reconstruirlo porque cada línea tenía `reqId`, estado y duración.
+- **Alternativas consideradas:**
+  - Logs en cada método, incluido el dominio: mucho ruido, costo de rendimiento, más riesgo de filtrar datos, y el dominio dejaría de ser código puro.
+  - Logs dentro de los casos de uso: requieren pasar el id de petición por el contexto de Reactor (en WebFlux no sirve el `ThreadLocal` del MDC), lo que ata la capa de aplicación a HTTP.
+  - Logs en los adaptadores web, que tienen la petición y su id.
+- **Decisión:**
+  1. Un `WebFilter` (`RegistroDePeticiones`) escribe una línea por petición: `reqId`, método, ruta, estado y duración, o `cancelada_por_el_cliente` si el cliente se desconecta.
+  2. `X-Request-Id`: se respeta el que envía el gateway (si tiene formato válido) o se usa el id de WebFlux, y se devuelve en la respuesta para que soporte cruce un reclamo con el log.
+  3. Eventos de negocio con nivel según su gravedad: `transferencia_registrada` y `transferencia_repetida` (info, en el controlador), `transferencia_rechazada` con su código (info), `idempotencia_en_conflicto` (warn), `servicio_no_disponible` con la causa real —`espera_de_conexion_agotada`, `timeout_de_sentencia` o `timeout_de_bloqueo`— (warn) y `error_no_controlado` con la traza (error).
+  4. Formato `clave=valor`, fácil de filtrar. Solo el id interno de la cuenta y las cuentas enmascaradas; nunca montos, descripciones ni números completos.
+- **Por qué:** Con una línea por petición y los eventos de negocio se reconstruye cualquier caso. El caso de uso queda libre de logging, que es infraestructura.
+- **Consecuencias y trade-offs:** "Cuándo pasa algo" sigue necesitando métricas y alertas (p95, 503 por minuto, uso del pool), que no implementé. La clasificación de la causa del 503 no tiene prueba automatizada: provocar cada timeout de forma determinista en la prueba es costoso. Las pruebas `elRegistroQuedaEnElLogConSuIdDePeticionYLasCuentasEnmascaradas` y `losRechazosQuedanEnElLogConSuCodigo` verifican los eventos y que el log no contenga números de cuenta completos, montos ni descripciones.
+- **Dónde se ve:** `infraestructura/web/observabilidad/`, `TransferenciaController`, `ManejadorErrores`.
+
 ## Qué probé, qué no y por qué
 
 | Qué | Cómo | Resultado |
@@ -346,6 +362,7 @@ Inicio: 2026-12-09 19:00 (America/Bogota) · Fin de la Parte 1: 19:22 · Fin: 20
 | Idempotencia bajo concurrencia | 10 POST simultáneos con la misma clave | 1 transferencia |
 | Paginación por cursor | Tres páginas encadenadas, orden y fin de la lista | Pasan |
 | Cliente: reglas espejo, reintentos con la misma clave y cancelación, no reintentar rechazos, doble clic, errores del servidor junto al campo, resumen enfocable, formulario conservado al navegar, sin almacenamiento del navegador | 20 pruebas con Karma en Chrome headless | Pasan |
+| Logs: id de petición, eventos y ausencia de datos sensibles | 3 pruebas de integración que capturan la salida del log | Pasan |
 | Accesibilidad WCAG 2.2 AA automática | axe-core sobre la pantalla completa, en estado inicial y con errores | 0 violaciones |
 | Rendimiento | k6, ver D-31 | Cumple en consulta y registro; peor caso documentado |
 | Diseño responsivo | Capturas en escritorio y a 375 px, tema claro y oscuro | Revisado a ojo; corregí dos detalles |

@@ -41,7 +41,7 @@ Corre las pruebas unitarias del dominio y las de integración del contrato HTTP 
 
 ### API
 
-Todas las peticiones requieren el encabezado `X-Cliente-Id` (lo pone el API gateway).
+Todas las peticiones requieren el encabezado `X-Cliente-Id` (lo pone el API gateway). Cada respuesta trae `X-Request-Id`: el que envió el gateway o uno generado por el servicio. Con ese valor se encuentra la petición en el log (`reqId=…`).
 
 **Registrar** `POST /api/v1/cuentas/{cuentaId}/transferencias`
 
