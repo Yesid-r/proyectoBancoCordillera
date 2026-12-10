@@ -128,6 +128,7 @@ Carga 100.000 transferencias en la cuenta 7788 (solo si faltan) y 20 cuentas de 
 
 | Archivo | Contenido |
 |---|---|
+| `ARQUITECTURA.md` | Diagramas de componentes, capas y secuencia (también en `docs/diagramas/`) |
 | `DECISIONES.md` | Supuestos, decisiones con alternativas, qué se probó y qué no |
 | `INCIDENTE.md` | Análisis del incidente del 2 de diciembre y cómo lo previene este corte |
 | `RIESGOS.md` | Riesgos técnicos con probabilidad, impacto y mitigación verificable |
