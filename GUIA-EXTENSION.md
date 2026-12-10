@@ -16,6 +16,21 @@ lista ◄───────────────────────�
 
 Las rutas del backend empiezan en `backend/src/main/java/co/bancocordillera/transferencias/` y las del frontend en `frontend/src/app/`.
 
+```
+backend/…/transferencias/                    frontend/src/app/
+├── dominio/                                 ├── core/
+│   ├── modelo/        Cuenta, Transferencia │   ├── modelos/       contrato del API
+│   └── reglas/        límites, GMF          │   ├── reglas/        reglas espejo del servidor
+├── aplicacion/                              │   ├── formato/       pesos y fechas
+│   ├── casosuso/      registrar, consultar  │   ├── interceptores/ encabezado del cliente
+│   ├── modelo/        solicitud, cursor     │   └── sesion/        cliente y cuenta
+│   └── puertos/       interfaces de datos   └── transferencias/
+├── excepciones/       todas las excepciones     ├── componentes/   formulario
+└── infraestructura/                             ├── paginas/       pantalla
+    ├── persistencia/  SQL                       └── servicios/     API y estado del formulario
+    └── web/           controlador, dto, validacion
+```
+
 ## Parte A: servicio (backend)
 
 ### A1. Base de datos: `backend/src/main/resources/schema.sql`
@@ -28,14 +43,14 @@ ALTER TABLE transferencia ADD COLUMN IF NOT EXISTS referencia_pago VARCHAR(20);
 
 > No la agregues dentro del `CREATE TABLE`: en una base que ya existe ese bloque no se vuelve a ejecutar (`IF NOT EXISTS`) y la columna no aparecería.
 
-### A2. La regla: `dominio/ReglasTransferencia.java`
+### A2. La regla: `dominio/reglas/ReglasTransferencia.java`
 
 ```java
 public static final int REFERENCIA_PAGO_MAXIMA = 20;
 public static final String PATRON_REFERENCIA_PAGO = "^[A-Za-z0-9]*$";
 ```
 
-### A3. El dato del dominio: `dominio/Transferencia.java`
+### A3. El dato del dominio: `dominio/modelo/Transferencia.java`
 
 Agrega `String referenciaPago` justo **después** de `String descripcion`:
 
@@ -47,7 +62,7 @@ Instant creadaEn,
 
 Ahora **el proyecto no compila**, y es lo esperado: el compilador te señala cada lugar donde se crea una `Transferencia`. Los arreglas en A4 y A6.
 
-### A4. La solicitud: `aplicacion/SolicitudTransferencia.java`
+### A4. La solicitud: `aplicacion/modelo/SolicitudTransferencia.java`
 
 1. Agrega el campo al record: `(String cuentaDestino, String bancoDestino, long monto, String descripcion, String referenciaPago)`.
 2. En el constructor compacto, normaliza igual que la descripción:
@@ -61,13 +76,13 @@ Ahora **el proyecto no compila**, y es lo esperado: el compilador te señala cad
    ```
    Si la olvidas, dos peticiones con la misma Idempotency-Key y distinta referencia se tomarían como la misma transferencia y la segunda devolvería la primera en lugar de un 409.
 
-En `aplicacion/RegistrarTransferencia.java`, método `registrarNueva`, pasa la referencia al crear la `Transferencia`:
+En `aplicacion/casosuso/RegistrarTransferencia.java`, método `registrarNueva`, pasa la referencia al crear la `Transferencia`:
 
 ```java
 solicitud.descripcion(), solicitud.referenciaPago(), ahora, clienteId, idempotencyKey, huella);
 ```
 
-### A5. La entrada HTTP: `infraestructura/web/TransferenciaRequest.java`
+### A5. La entrada HTTP: `infraestructura/web/dto/TransferenciaRequest.java`
 
 Agrega el campo después de `descripcion`:
 
@@ -98,7 +113,7 @@ Tres cambios en el mismo archivo:
    fila.get("referencia_pago", String.class),
    ```
 
-### A7. La salida HTTP: `infraestructura/web/TransferenciaResponse.java`
+### A7. La salida HTTP: `infraestructura/web/dto/TransferenciaResponse.java`
 
 Agrega `String referenciaPago` después de `descripcion` en el record y, en el método `de(...)`, `t.referenciaPago()` después de `t.descripcion()`. Como el GET usa la misma clase, la referencia aparece también en la lista.
 
@@ -115,7 +130,7 @@ Corre `cd backend && ./mvnw test`.
 
 ## Parte B: pantalla (frontend)
 
-### B1. El contrato: `core/modelos.ts`
+### B1. El contrato: `core/modelos/transferencia.modelo.ts`
 
 ```ts
 // en NuevaTransferencia
@@ -124,7 +139,7 @@ referenciaPago?: string;
 referenciaPago?: string | null;
 ```
 
-### B2. Las reglas espejo: `core/reglas.ts`
+### B2. Las reglas espejo: `core/reglas/reglas.ts`
 
 En `REGLAS`:
 
@@ -142,7 +157,7 @@ referenciaPago: {
 },
 ```
 
-### B3. El control del formulario: `transferencias/formulario-transferencia.estado.ts`
+### B3. El control del formulario: `transferencias/servicios/formulario-transferencia.estado.ts`
 
 1. En el tipo `FormularioTransferencia` agrega `referenciaPago: FormControl<string>;`.
 2. En el `FormGroup`:
@@ -159,12 +174,12 @@ referenciaPago: {
    ...(referenciaPago ? { referenciaPago } : {}),
    ```
 
-### B4. El componente: `transferencias/nueva-transferencia.component.ts`
+### B4. El componente: `transferencias/componentes/nueva-transferencia/nueva-transferencia.component.ts`
 
 1. En el tipo `Campo` agrega `| 'referenciaPago'`.
 2. En `CAMPOS` agrega `{ campo: 'referenciaPago', etiqueta: 'Referencia de pago' }` después de la descripción. Esto la incluye en el resumen de errores.
 
-### B5. El campo en pantalla: `transferencias/nueva-transferencia.component.html`
+### B5. El campo en pantalla: `transferencias/componentes/nueva-transferencia/nueva-transferencia.component.html`
 
 Copia el bloque `<div class="campo" …>` de la **descripción** y pégalo debajo. En la copia, cambia `descripcion` por `referenciaPago` en **todos** los lugares: `for`, `id`, `formControlName`, `invalido(…)`, `describirCon(…)`, `mensaje(…)` y los `id` de ayuda y error. Ajusta los textos:
 
@@ -176,7 +191,7 @@ Copia el bloque `<div class="campo" …>` de la **descripción** y pégalo debaj
 
 > Accesibilidad: no quites el `<label>`, la ayuda ni el `aria-describedby`. La prueba de axe (B7) falla si falta la etiqueta.
 
-### B6. Visible en la lista: `transferencias/transferencias.page.html`
+### B6. Visible en la lista: `transferencias/paginas/transferencias/transferencias.page.html`
 
 Dentro de `<div class="movimiento-principal">`, debajo de la descripción:
 
@@ -186,7 +201,7 @@ Dentro de `<div class="movimiento-principal">`, debajo de la descripción:
 }
 ```
 
-y en `transferencias/transferencias.page.css`:
+y en `transferencias/paginas/transferencias/transferencias.page.css`:
 
 ```css
 .movimiento-referencia {
@@ -197,8 +212,8 @@ y en `transferencias/transferencias.page.css`:
 
 ### B7. Pruebas de la pantalla
 
-- `core/reglas.spec.ts`: el patrón acepta `FAC2026001` y rechaza `FAC 2026` y `FAC-1`.
-- `transferencias/nueva-transferencia.component.spec.ts`: en la prueba del doble clic, escribe una referencia y comprueba que viaja en `request.body`; agrega una prueba en la que `FAC 2026` muestra el error en `#referenciaPago-error`.
+- `core/reglas/reglas.spec.ts`: el patrón acepta `FAC2026001` y rechaza `FAC 2026` y `FAC-1`.
+- `transferencias/componentes/nueva-transferencia/nueva-transferencia.component.spec.ts`: en la prueba del doble clic, escribe una referencia y comprueba que viaja en `request.body`; agrega una prueba en la que `FAC 2026` muestra el error en `#referenciaPago-error`.
 - `app.spec.ts`: agrega `referenciaPago: 'FAC2026001'` a una transferencia de `pagina(…)` y comprueba que el texto aparece en la lista. Las pruebas de axe deben seguir sin violaciones.
 
 Corre `cd frontend && npm run test:ci`.

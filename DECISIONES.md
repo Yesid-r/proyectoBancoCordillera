@@ -48,7 +48,7 @@ Inicio: 2026-12-09 19:00 (America/Bogota) · Fin de la Parte 1: 19:22 · Fin: 20
 - **Decisión:** Hexagonal ligera.
 - **Por qué:** Las reglas de dinero (GMF, límite, saldo, misma cuenta) se prueban sin Spring ni base de datos (`CuentaTest`, `GmfTest`), y la persistencia se puede cambiar sin tocarlas.
 - **Consecuencias y trade-offs:** Los casos de uso usan `@Service` y `TransactionalOperator` de Spring; acepto esa dependencia para no escribir una abstracción de transacciones propia.
-- **Dónde se ve:** `backend/src/main/java/co/bancocordillera/transferencias/{dominio,aplicacion,infraestructura}`.
+- **Dónde se ve:** `backend/src/main/java/co/bancocordillera/transferencias/{dominio,aplicacion,excepciones,infraestructura}`.
 
 ### D-04 Bloqueo pesimista de la cuenta (`SELECT … FOR UPDATE`) para la concurrencia
 - **Tema:** datos
@@ -223,7 +223,7 @@ Inicio: 2026-12-09 19:00 (America/Bogota) · Fin de la Parte 1: 19:22 · Fin: 20
 - **Decisión:** El registro usa `timeout(3000)` + `retry` hasta 2 veces, solo ante falta de respuesta, error de red o 503, con la misma clave. Al vencer, el `timeout` cancela la petición HTTP anterior. La consulta tiene un timeout de 5 s, no se reintenta sola y no lanza una nueva si hay otra en curso.
 - **Por qué:** Los rechazos del servidor (400, 404, 409, 422) son definitivos y reintentarlos no cambia nada. La consulta no mueve dinero, así que la persona decide si reintenta.
 - **Consecuencias y trade-offs:** Si se agotan los reintentos, el mensaje dice que no sabemos si la transferencia quedó registrada y que reenviar es seguro, en lugar de «Intenta de nuevo». Verificado en `transferencias.api.spec.ts`.
-- **Dónde se ve:** `frontend/src/app/transferencias/transferencias.api.ts`.
+- **Dónde se ve:** `frontend/src/app/transferencias/servicios/transferencias.api.ts`.
 
 ### D-22 Doble clic: bloqueo por estado y `aria-disabled`
 - **Tema:** diseño
@@ -237,10 +237,10 @@ Inicio: 2026-12-09 19:00 (America/Bogota) · Fin de la Parte 1: 19:22 · Fin: 20
 - **Tema:** diseño
 - **Contexto:** La validación debe ser coherente en ambas capas.
 - **Alternativas consideradas:** un endpoint que entregue las reglas (más endpoints de los pedidos); generar el cliente desde un contrato OpenAPI (mejor a largo plazo, pero más herramientas para un solo formulario); constantes y mensajes duplicados a propósito.
-- **Decisión:** `reglas.ts` replica límites, patrón, lista de bancos, mensajes y la fórmula del GMF de `ReglasTransferencia.java` y `Gmf.java`, con un comentario cruzado. Las pruebas del cliente usan los mismos casos de GMF que `GmfTest.java`. El servidor siempre vuelve a validar.
+- **Decisión:** `reglas.ts` replica límites, patrón, lista de bancos, mensajes y la fórmula del GMF de `ReglasTransferencia.java` y `Gmf.java`. Las pruebas del cliente usan los mismos casos de GMF que `GmfTest.java`. El servidor siempre vuelve a validar.
 - **Por qué:** Es lo más simple que cumple, y los mensajes son idénticos en ambas capas.
 - **Consecuencias y trade-offs:** Hay dos lugares que cambiar; la guía de extensión lo indica paso a paso.
-- **Dónde se ve:** `frontend/src/app/core/reglas.ts`.
+- **Dónde se ve:** `frontend/src/app/core/reglas/reglas.ts`.
 
 ### D-24 Errores junto al campo y resumen enfocable
 - **Tema:** diseño
@@ -262,7 +262,7 @@ Inicio: 2026-12-09 19:00 (America/Bogota) · Fin de la Parte 1: 19:22 · Fin: 20
 - **Tema:** diseño
 - **Contexto:** Pantalla bancaria con contraste AA en tema claro y oscuro.
 - **Alternativas consideradas:** la paleta dorada y morada que sugirió la herramienta de UI/UX consultada (la misma herramienta desaconseja el morado y no transmite confianza bancaria); una librería de componentes (Angular Material: más peso y menos control del contraste); estilo minimalista con tokens CSS propios.
-- **Decisión:** Estilo minimalista suizo, azul marino de marca, azul solo para la acción principal, fuente IBM Plex Sans servida desde la propia aplicación (`@fontsource`, sin Google Fonts), variables CSS con contraste anotado y tema oscuro por `prefers-color-scheme`. Controles de al menos 48 px de alto y foco visible ámbar.
+- **Decisión:** Estilo minimalista suizo, azul marino de marca, azul solo para la acción principal, fuente IBM Plex Sans servida desde la propia aplicación (`@fontsource`, sin Google Fonts), variables CSS con contrastes verificados y tema oscuro por `prefers-color-scheme`. Controles de al menos 48 px de alto y foco visible ámbar.
 - **Por qué:** Cumple contraste 4.5:1 en texto y 3:1 en bordes de controles, y no hace peticiones a terceros, lo que en un banco simplifica la política de contenido.
 - **Dónde se ve:** `frontend/src/styles.css`.
 
@@ -282,7 +282,7 @@ Inicio: 2026-12-09 19:00 (America/Bogota) · Fin de la Parte 1: 19:22 · Fin: 20
 - **Decisión:** Un interceptor agrega `X-Cliente-Id: P-1001` solo a las rutas `/api/`, y `proxy.conf.json` redirige `/api` a `localhost:8080`.
 - **Por qué:** El servicio no necesita CORS, igual que detrás del gateway.
 - **Consecuencias y trade-offs:** En producción el interceptor se elimina: el gateway es quien pone el encabezado.
-- **Dónde se ve:** `frontend/src/app/core/sesion.ts`, `frontend/proxy.conf.json`.
+- **Dónde se ve:** `frontend/src/app/core/interceptores/cliente.interceptor.ts`, `frontend/proxy.conf.json`.
 
 ### D-29 Lista reciente de 10 en 10 con anuncio y foco
 - **Tema:** diseño
@@ -326,6 +326,15 @@ Inicio: 2026-12-09 19:00 (America/Bogota) · Fin de la Parte 1: 19:22 · Fin: 20
 - **Por qué:** El requisito medido se cumple, el saldo y la idempotencia siguen correctos bajo contención (el 503 se reintenta con la misma clave sin duplicar) y un cambio grande sin tiempo para probarlo era más riesgoso que el problema.
 - **Consecuencias y trade-offs:** Deuda explícita: RIESGOS R-01.
 - **Dónde se ve:** `RIESGOS.md`.
+
+### D-33 Código organizado por capa y tipo, sin comentarios
+- **Tema:** diseño
+- **Contexto:** Revisión del equipo: había clases sueltas en la raíz de cada capa, excepciones repartidas en tres paquetes y comentarios que explicaban lo que el código debería decir por sí mismo.
+- **Alternativas consideradas:** organizar por funcionalidad (`transferencias/` con todo dentro: más cohesión, pero con una sola funcionalidad no aporta y mezcla capas); mantener los paquetes planos por capa (menos carpetas, pero clases de distinta naturaleza juntas); subpaquetes por tipo dentro de cada capa y un paquete único de excepciones.
+- **Decisión:** Backend: `dominio/{modelo,reglas}`, `aplicacion/{casosuso,modelo,puertos}`, `excepciones/` e `infraestructura/{config,persistencia,web/{controlador,dto,validacion}}`. Frontend: `core/{modelos,reglas,formato,interceptores,sesion}` y `transferencias/{componentes,paginas,servicios}`. Sin comentarios: el porqué de cada decisión está en este documento, y en el código lo dicen los nombres (por ejemplo `redondearAlPesoMasCercano` o `ahoraConLaPrecisionDeLaBase`).
+- **Por qué:** Quien llega al proyecto encuentra cada pieza por su tipo, y las excepciones de todas las capas están en un solo lugar.
+- **Consecuencias y trade-offs:** Las clases que antes eran de paquete ahora son públicas para cruzar subpaquetes. El paquete `excepciones` no depende de ninguna otra capa, así que el dominio puede usarlo sin romper la regla de dependencias.
+- **Dónde se ve:** `backend/src/main/java/co/bancocordillera/transferencias/`, `frontend/src/app/`.
 
 ## Qué probé, qué no y por qué
 
